@@ -1,0 +1,262 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Manrope", "DM Sans", system-ui, -apple-system, sans-serif;
+  --font-sans: "DM Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  /* Official FieldFix AI Brand Colour System */
+  --color-obsidian-void: #0A0908;
+  --color-obsidian-surface: #12100E;
+  --color-obsidian-elevated: #181412;
+  --color-obsidian-hover: #1F1916;
+
+  --color-burgundy: #49111C;
+  --color-burgundy-hover: #631826;
+  --color-burgundy-border: #7A2334;
+  --color-burgundy-text: #D96B7D;
+
+  --color-soft-white: #F2F4F3;
+  --color-warm-taupe: #A9927D;
+  --color-earth-brown: #5E503F;
+  --color-muted-umber: #8A7A68;
+
+  /* Palette-Harmonized Semantic States (Always Paired with Text/Icon) */
+  --color-semantic-nominal: #6B9E78;
+  --color-semantic-warning: #C68B45;
+  --color-semantic-critical: #C84B59;
+  --color-semantic-info: #A9927D;
+}
+
+:root {
+  color-scheme: dark;
+  --ff-bg: #0A0908;
+  --ff-surface: #12100E;
+  --ff-surface-elevated: #181412;
+  --ff-surface-hover: #1F1916;
+  --ff-border: #5E503F;
+  --ff-border-subtle: rgba(94, 80, 63, 0.45);
+  --ff-burgundy: #49111C;
+  --ff-burgundy-hover: #631826;
+  --ff-burgundy-highlight: #D96B7D;
+  --ff-text: #F2F4F3;
+  --ff-text-secondary: #A9927D;
+  --ff-text-muted: #8A7A68;
+  --ff-nominal: #6B9E78;
+  --ff-warning: #C68B45;
+  --ff-critical: #C84B59;
+}
+
+html {
+  font-family: var(--font-sans);
+  background-color: var(--ff-bg);
+  color: var(--ff-text);
+  overflow-x: clip;
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: var(--ff-bg);
+  color: var(--ff-text);
+  overflow-x: clip;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  letter-spacing: 0.005em;
+}
+
+h1, h2, h3, h4, .font-display {
+  font-family: var(--font-display);
+  text-wrap: balance;
+}
+
+.font-mono-tabular {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Architectural Grid Surface */
+.ff-grid-surface {
+  background-image:
+    linear-gradient(to right, rgba(94, 80, 63, 0.14) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(94, 80, 63, 0.14) 1px, transparent 1px);
+  background-size: 72px 72px;
+}
+
+.ff-grid-subtle {
+  background-image:
+    linear-gradient(to right, rgba(169, 146, 125, 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(169, 146, 125, 0.06) 1px, transparent 1px);
+  background-size: 56px 56px;
+}
+
+/* Single-Elevation Surface System (Hairline Earth Brown Borders) */
+.ff-panel {
+  background-color: #12100E;
+  border: 1px solid rgba(94, 80, 63, 0.48);
+}
+
+.ff-panel-elevated {
+  background-color: #181412;
+  border: 1px solid rgba(94, 80, 63, 0.58);
+}
+
+.ff-panel-burgundy {
+  background-color: rgba(73, 17, 28, 0.24);
+  border: 1px solid rgba(122, 35, 52, 0.65);
+}
+
+.ff-interactive-card {
+  background-color: #12100E;
+  border: 1px solid rgba(94, 80, 63, 0.48);
+  transition:
+    border-color 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.ff-interactive-card:hover {
+  border-color: #A9927D;
+  background-color: #181412;
+  transform: translateY(-1px);
+}
+
+.ff-hairline {
+  border-color: rgba(94, 80, 63, 0.48);
+}
+
+/* Primary & Secondary Action Button Tokens */
+.ff-btn-primary {
+  background-color: #49111C;
+  color: #F2F4F3;
+  border: 1px solid #7A2334;
+  transition: background-color 160ms cubic-bezier(0.16, 1, 0.3, 1), border-color 160ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.ff-btn-primary:hover:not(:disabled) {
+  background-color: #631826;
+  border-color: #A9927D;
+}
+
+.ff-btn-secondary {
+  background-color: #181412;
+  color: #F2F4F3;
+  border: 1px solid #5E503F;
+  transition: background-color 160ms cubic-bezier(0.16, 1, 0.3, 1), border-color 160ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.ff-btn-secondary:hover:not(:disabled) {
+  background-color: #1F1916;
+  border-color: #A9927D;
+}
+
+@keyframes ff-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.ff-skeleton {
+  background: linear-gradient(
+    90deg,
+    rgba(24, 20, 18, 0.65) 25%,
+    rgba(169, 146, 125, 0.14) 50%,
+    rgba(24, 20, 18, 0.65) 75%
+  );
+  background-size: 200% 100%;
+  animation: ff-shimmer 1.6s ease-in-out infinite;
+}
+
+/* Clean Typography Nav Link Underline */
+.ff-nav-link {
+  position: relative;
+}
+
+.ff-nav-link::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: -4px;
+  width: 100%;
+  height: 1.5px;
+  background-color: #A9927D;
+  transform: scaleX(0);
+  transform-origin: right center;
+  transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.ff-nav-link:hover::after,
+.ff-nav-link[data-active="true"]::after {
+  transform: scaleX(1);
+  transform-origin: left center;
+}
+
+/* Accessible Keyboard Focus Rings */
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  outline: 2px solid #A9927D;
+  outline-offset: 2px;
+}
+
+/* Subtle Architectural Scrollbars */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: #0A0908;
+}
+::-webkit-scrollbar-thumb {
+  background: #5E503F;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #A9927D;
+}
+
+/* Respect Reduced Motion Accessibility */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Clean Printable Report Stylesheet (Module 6 PDF Export) */
+@media print {
+  @page {
+    margin: 18mm;
+  }
+  body {
+    background: #ffffff !important;
+    color: #111111 !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .print-only-report {
+    display: block !important;
+    background: #ffffff !important;
+    color: #111111 !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+  }
+  .print-only-report * {
+    color: #111111 !important;
+    border-color: #cccccc !important;
+    background: transparent !important;
+  }
+}

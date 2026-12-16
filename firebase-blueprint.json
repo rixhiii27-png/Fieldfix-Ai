@@ -1,0 +1,952 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "User Profile",
+      "description": "Authenticated user profile, authorization role, and UI persona preference. Never stores passwords.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "format": "email", "maxLength": 254 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "role": { "type": "string", "enum": ["technician", "manager", "admin"] },
+        "displayPersona": { "type": "string", "enum": ["technician", "manager"] },
+        "activeSiteId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "displayPersona", "createdAt", "updatedAt"]
+    },
+    "Site": {
+      "title": "Energy Site",
+      "description": "Renewable energy solar PV and BMS site metadata.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 140 },
+        "location": { "type": "string", "maxLength": 160 },
+        "capacityKw": { "type": "number" },
+        "storageKwh": { "type": "number" },
+        "status": { "type": "string", "enum": ["operational", "attention", "critical"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "name", "location", "capacityKw", "storageKwh", "status", "createdAt", "updatedAt"]
+    },
+    "EquipmentAsset": {
+      "title": "Equipment Asset",
+      "description": "Monitored Solar PV array, Inverter, LFP Battery, or Battery Management System.",
+      "type": "object",
+      "properties": {
+        "equipmentId": { "type": "string", "maxLength": 128 },
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "siteId": { "type": "string", "maxLength": 128 },
+        "assetCode": { "type": "string", "maxLength": 48 },
+        "name": { "type": "string", "maxLength": 140 },
+        "equipmentName": { "type": "string", "maxLength": 140 },
+        "category": { "type": "string", "enum": ["solar_array", "solar_inverter", "bms_cabinet", "lfp_battery"] },
+        "equipmentType": { "type": "string", "enum": ["Solar PV", "Inverter", "LFP Battery", "Battery Management System"] },
+        "manufacturer": { "type": "string", "maxLength": 120 },
+        "model": { "type": "string", "maxLength": 120 },
+        "installationLocation": { "type": "string", "maxLength": 180 },
+        "nominalVoltageV": { "type": "number" },
+        "maxVoltageV": { "type": "number" },
+        "ratedPowerKw": { "type": "number" },
+        "maxCurrentA": { "type": "number" },
+        "operatingTempMinC": { "type": "number" },
+        "operatingTempMaxC": { "type": "number" },
+        "healthStatus": { "type": "string", "enum": ["nominal", "warning", "critical"] },
+        "operationalStatus": { "type": "string", "enum": ["operational", "warning", "critical", "offline", "maintenance"] },
+        "statusReason": { "type": "string", "maxLength": 300 },
+        "provenance": { "type": "string", "enum": ["simulated", "manual", "hardware_payload"] },
+        "dataSource": { "type": "string", "enum": ["SIMULATED", "MANUAL_ENTRY", "INGESTED_PAYLOAD"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "createdAt", "updatedAt"]
+    },
+    "TelemetryRecord": {
+      "title": "Telemetry Record",
+      "description": "Validated, normalized, category-specific equipment telemetry reading stored as a discrete document with explicit data source provenance.",
+      "type": "object",
+      "properties": {
+        "telemetryId": { "type": "string", "maxLength": 128 },
+        "eventId": { "type": "string", "maxLength": 120 },
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "equipmentId": { "type": "string", "maxLength": 128 },
+        "equipmentType": { "type": "string", "enum": ["Solar PV", "Inverter", "LFP Battery", "Battery Management System"] },
+        "timestamp": { "type": "string", "format": "date-time", "maxLength": 64 },
+        "receivedAt": { "type": "string", "format": "date-time", "maxLength": 64 },
+        "dataSource": { "type": "string", "enum": ["SIMULATED", "MANUAL_ENTRY", "INGESTED_PAYLOAD"] },
+        "isSimulated": { "type": "boolean" },
+        "readings": { "type": "object" },
+        "units": { "type": "object" },
+        "originalUnits": { "type": "object" },
+        "originalReadings": { "type": "object" },
+        "unitConversions": { "type": "array" },
+        "validationStatus": { "type": "string", "enum": ["VALID", "VALID_WITH_WARNINGS", "FLAGGED"] },
+        "validationNotes": { "type": "array" },
+        "voltage": { "type": "number" },
+        "current": { "type": "number" },
+        "temperature": { "type": "number" },
+        "power": { "type": "number" },
+        "stateOfCharge": { "type": "number" },
+        "cellDeltaMv": { "type": "number" },
+        "fanRpm": { "type": "number" },
+        "notes": { "type": "string", "maxLength": 600 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["telemetryId", "ownerUid", "equipmentId", "timestamp", "dataSource", "validationStatus", "createdAt"]
+    },
+    "TelemetrySnapshot": {
+      "title": "Telemetry Snapshot",
+      "description": "Legacy subcollection discrete telemetry snapshot under equipment.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "assetId": { "type": "string", "maxLength": 128 },
+        "provenance": { "type": "string", "enum": ["simulated", "manual", "hardware_payload"] },
+        "voltageV": { "type": "number" },
+        "currentA": { "type": "number" },
+        "tempC": { "type": "number" },
+        "cellDeltaMv": { "type": "number" },
+        "socPct": { "type": "number" },
+        "powerKw": { "type": "number" },
+        "fanRpm": { "type": "number" },
+        "notes": { "type": "string", "maxLength": 600 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "assetId", "provenance", "voltageV", "currentA", "tempC", "createdAt"]
+    },
+    "FaultEvent": {
+      "title": "Fault Event",
+      "description": "Explainable, deduplicated equipment fault event produced by the Fault Detection Agent with supporting evidence, severity, lifecycle status, and safety guidance.",
+      "type": "object",
+      "properties": {
+        "faultId": { "type": "string", "maxLength": 128 },
+        "dedupeKey": { "type": "string", "maxLength": 64 },
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "equipmentId": { "type": "string", "maxLength": 128 },
+        "equipmentName": { "type": "string", "maxLength": 140 },
+        "equipmentType": { "type": "string", "enum": ["Solar PV", "Inverter", "LFP Battery", "Battery Management System"] },
+        "monitoringId": { "type": "string", "maxLength": 128 },
+        "detectedAt": { "type": "string", "format": "date-time", "maxLength": 64 },
+        "lastObservedAt": { "type": "string", "format": "date-time", "maxLength": 64 },
+        "observationCount": { "type": "number" },
+        "faultCategory": { "type": "string", "maxLength": 120 },
+        "severity": { "type": "string", "enum": ["INFORMATIONAL", "LOW", "MEDIUM", "HIGH", "CRITICAL", "low", "medium", "high", "critical"] },
+        "eventStatus": { "type": "string", "enum": ["OBSERVED", "INVESTIGATING", "ESCALATED", "RESOLVED", "FALSE_POSITIVE"] },
+        "status": { "type": "string", "enum": ["open", "acknowledged", "resolved"] },
+        "observation": { "type": "string", "maxLength": 1000 },
+        "description": { "type": "string", "maxLength": 1000 },
+        "supportingEvidence": { "type": "array" },
+        "evidence": { "type": "string", "maxLength": 1200 },
+        "affectedMeasurements": { "type": "array" },
+        "detectionMethod": { "type": "string", "enum": ["RULE_BASED", "TREND_BASED", "MULTI_MEASUREMENT_CORRELATION", "RULE_AND_TREND", "CORRELATED_WITH_AI_INTERPRETATION"] },
+        "limitations": { "type": "array" },
+        "safetyGuidance": { "type": "string", "maxLength": 600 },
+        "aiInterpretation": { "type": "object" },
+        "detectionSource": { "type": "string", "maxLength": 80 },
+        "dataSource": { "type": "string", "enum": ["SIMULATED", "MANUAL_ENTRY", "INGESTED_PAYLOAD"] },
+        "isSimulated": { "type": "boolean" },
+        "statusReason": { "type": "string", "maxLength": 400 },
+        "resolutionEvidence": { "type": "string", "maxLength": 800 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["faultId", "ownerUid", "equipmentId", "detectedAt", "faultCategory", "severity", "detectionSource", "status", "createdAt"]
+    },
+    "MonitoringResult": {
+      "title": "Monitoring Result",
+      "description": "Structured point-in-time equipment monitoring evaluation generated by the Monitoring Agent from validated Firestore telemetry.",
+      "type": "object",
+      "properties": {
+        "monitoringId": { "type": "string", "maxLength": 128 },
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "equipmentId": { "type": "string", "maxLength": 128 },
+        "equipmentName": { "type": "string", "maxLength": 140 },
+        "equipmentType": { "type": "string", "enum": ["Solar PV", "Inverter", "LFP Battery", "Battery Management System"] },
+        "operationalStatus": { "type": "string", "enum": ["operational", "warning", "critical", "offline", "maintenance"] },
+        "monitoringTimestamp": { "type": "string", "format": "date-time", "maxLength": 64 },
+        "latestTelemetry": { "type": "object" },
+        "dataSource": { "type": "string", "enum": ["SIMULATED", "MANUAL_ENTRY", "INGESTED_PAYLOAD", "NONE"] },
+        "isSimulated": { "type": "boolean" },
+        "dataQualityStatus": { "type": "string", "enum": ["GOOD", "DEGRADED", "STALE", "INVALID", "NO_DATA"] },
+        "dataQualityIssues": { "type": "array" },
+        "observedConditions": { "type": "array" },
+        "detectedChanges": { "type": "array" },
+        "missingMeasurements": { "type": "array" },
+        "monitoringStatus": { "type": "string", "enum": ["NOMINAL", "ATTENTION", "ABNORMAL", "STALE_DATA", "INSUFFICIENT_DATA", "INSUFFICIENT_CONFIGURATION"] },
+        "configurationStatus": { "type": "string", "enum": ["COMPLETE", "PARTIAL", "MISSING"] },
+        "missingSpecifications": { "type": "array" },
+        "historySummary": { "type": "object" },
+        "evidenceReferences": { "type": "array" },
+        "limitations": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["monitoringId", "ownerUid", "equipmentId", "equipmentType", "monitoringTimestamp", "dataSource", "dataQualityStatus", "monitoringStatus", "createdAt"]
+    },
+    "AgentRunMetadata": {
+      "title": "Agent Run Metadata",
+      "description": "Immutable execution audit log for Monitoring, Fault Detection, Diagnostic, Troubleshooting, and Maintenance Agent runs.",
+      "type": "object",
+      "properties": {
+        "runId": { "type": "string", "maxLength": 128 },
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "agentName": { "type": "string", "enum": ["Monitoring Agent", "Fault Detection Agent", "Diagnostic Agent", "Troubleshooting Agent", "Maintenance Agent"] },
+        "equipmentId": { "type": "string", "maxLength": 128 },
+        "monitoringId": { "type": "string", "maxLength": 128 },
+        "faultEventId": { "type": "string", "maxLength": 128 },
+        "diagnosticId": { "type": "string", "maxLength": 128 },
+        "guideId": { "type": "string", "maxLength": 128 },
+        "recommendationId": { "type": "string", "maxLength": 128 },
+        "workOrderId": { "type": "string", "maxLength": 128 },
+        "status": { "type": "string", "enum": ["COMPLETED", "FAILED"] },
+        "outcomeCode": { "type": "string", "maxLength": 64 },
+        "dataSource": { "type": "string", "enum": ["SIMULATED", "MANUAL_ENTRY", "INGESTED_PAYLOAD", "NONE"] },
+        "recordsAnalyzed": { "type": "number" },
+        "faultsCreated": { "type": "number" },
+        "faultsUpdated": { "type": "number" },
+        "usedAiInterpretation": { "type": "boolean" },
+        "errorMessage": { "type": "string", "maxLength": 400 },
+        "durationMs": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["runId", "ownerUid", "agentName", "equipmentId", "status", "outcomeCode", "createdAt"]
+    },
+    "AnomalyRecord": {
+      "title": "Anomaly Record",
+      "description": "Deterministic anomaly event logged for an equipment asset.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "assetId": { "type": "string", "maxLength": 128 },
+        "assetCode": { "type": "string", "maxLength": 48 },
+        "componentId": { "type": "string", "maxLength": 80 },
+        "ruleTriggered": { "type": "string", "maxLength": 160 },
+        "severity": { "type": "string", "enum": ["low", "medium", "high", "critical"] },
+        "provenance": { "type": "string", "enum": ["simulated", "manual", "hardware_payload"] },
+        "observedValue": { "type": "string", "maxLength": 64 },
+        "thresholdValue": { "type": "string", "maxLength": 64 },
+        "status": { "type": "string", "enum": ["open", "acknowledged", "resolved"] },
+        "summary": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "assetId", "assetCode", "ruleTriggered", "severity", "provenance", "status", "summary", "createdAt", "updatedAt"]
+    },
+    "DiagnosticReport": {
+      "title": "Diagnostic Report",
+      "description": "Evidence-grounded diagnostic report produced by the Diagnostic Agent linked to equipment and a persisted fault event.",
+      "type": "object",
+      "properties": {
+        "diagnosticId": { "type": "string", "maxLength": 128 },
+        "reportId": { "type": "string", "maxLength": 128 },
+        "dedupeKey": { "type": "string", "maxLength": 64 },
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "equipmentId": { "type": "string", "maxLength": 128 },
+        "equipmentName": { "type": "string", "maxLength": 140 },
+        "equipmentCategory": { "type": "string", "enum": ["Solar PV", "Inverter", "LFP Battery", "Battery Management System"] },
+        "manufacturer": { "type": "string", "maxLength": 120 },
+        "model": { "type": "string", "maxLength": 120 },
+        "faultEventId": { "type": "string", "maxLength": 128 },
+        "faultId": { "type": "string", "maxLength": 128 },
+        "faultCategory": { "type": "string", "maxLength": 120 },
+        "faultSeverity": { "type": "string", "enum": ["INFORMATIONAL", "LOW", "MEDIUM", "HIGH", "CRITICAL"] },
+        "monitoringId": { "type": "string", "maxLength": 128 },
+        "dataSource": { "type": "string", "enum": ["SIMULATED", "MANUAL_ENTRY", "INGESTED_PAYLOAD", "NONE"] },
+        "isSimulated": { "type": "boolean" },
+        "observedCondition": { "type": "string", "maxLength": 1000 },
+        "diagnosticSummary": { "type": "string", "maxLength": 2000 },
+        "evidence": { "type": "array" },
+        "evidenceReferences": { "type": "array" },
+        "possibleCauses": { "type": "array" },
+        "missingInformation": { "type": "array" },
+        "diagnosticLimitations": { "type": "array" },
+        "limitations": { "type": "array" },
+        "recommendedNextAssessment": { "type": "string", "maxLength": 1200 },
+        "recommendedNextAction": { "type": "string", "maxLength": 1200 },
+        "escalationRequired": { "type": "boolean" },
+        "safetyEscalationRequired": { "type": "boolean" },
+        "escalationReason": { "type": "string", "maxLength": 600 },
+        "technicalReferences": { "type": "array" },
+        "documentationStatus": { "type": "string", "enum": ["DOCUMENTED_MATCH_FOUND", "SAMPLE_REFERENCE_ONLY", "NO_RELEVANT_DOCUMENTATION"] },
+        "documentationNotice": { "type": "string", "maxLength": 600 },
+        "status": { "type": "string", "enum": ["CONFIRMED_OBSERVATION", "POSSIBLE_CAUSE", "INSUFFICIENT_EVIDENCE", "REQUIRES_TECHNICIAN_INSPECTION", "ESCALATED"] },
+        "aiSynthesisStatus": { "type": "string", "enum": ["COMPLETED", "SKIPPED", "UNAVAILABLE", "FAILED"] },
+        "geminiModelUsed": { "type": "string", "maxLength": 80 },
+        "aiErrorNotice": { "type": "string", "maxLength": 400 },
+        "inputReferences": { "type": "object" },
+        "createdByAgent": { "type": "string", "maxLength": 64 },
+        "generatedAt": { "type": "string", "format": "date-time", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["reportId", "ownerUid", "equipmentId", "diagnosticSummary", "evidenceReferences", "limitations", "recommendedNextAction", "generatedAt", "createdAt"]
+    },
+    "TroubleshootingGuide": {
+      "title": "Troubleshooting Guide",
+      "description": "Safe, non-hazardous assessment and escalation guidance produced by the Troubleshooting Agent from a persisted DiagnosticReport.",
+      "type": "object",
+      "properties": {
+        "guideId": { "type": "string", "maxLength": 128 },
+        "dedupeKey": { "type": "string", "maxLength": 64 },
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "equipmentId": { "type": "string", "maxLength": 128 },
+        "equipmentName": { "type": "string", "maxLength": 140 },
+        "equipmentCategory": { "type": "string", "enum": ["Solar PV", "Inverter", "LFP Battery", "Battery Management System"] },
+        "diagnosticId": { "type": "string", "maxLength": 128 },
+        "faultEventId": { "type": "string", "maxLength": 128 },
+        "faultCategory": { "type": "string", "maxLength": 120 },
+        "faultSeverity": { "type": "string", "enum": ["INFORMATIONAL", "LOW", "MEDIUM", "HIGH", "CRITICAL"] },
+        "assessmentGuidance": { "type": "object" },
+        "informationToVerify": { "type": "array" },
+        "documentationReferences": { "type": "array" },
+        "documentationNotice": { "type": "string", "maxLength": 600 },
+        "qualificationRequirements": { "type": "array" },
+        "safetyWarnings": { "type": "array" },
+        "escalationConditions": { "type": "array" },
+        "escalationRequired": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["READY_FOR_REVIEW", "INSUFFICIENT_EVIDENCE", "REQUIRES_TECHNICIAN_INSPECTION", "ESCALATED"] },
+        "aiSynthesisStatus": { "type": "string", "enum": ["COMPLETED", "SKIPPED", "UNAVAILABLE", "FAILED"] },
+        "geminiModelUsed": { "type": "string", "maxLength": 80 },
+        "aiErrorNotice": { "type": "string", "maxLength": 400 },
+        "inputReferences": { "type": "object" },
+        "createdByAgent": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["guideId", "ownerUid", "equipmentId", "diagnosticId", "faultEventId", "assessmentGuidance", "informationToVerify", "qualificationRequirements", "safetyWarnings", "escalationConditions", "status", "createdByAgent", "createdAt"]
+    },
+    "FaultDiagnosis": {
+      "title": "Fault Diagnosis",
+      "description": "Multimodal AI evidence-grounded fault assessment record (no raw media blobs stored).",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "assetId": { "type": "string", "maxLength": 128 },
+        "assetName": { "type": "string", "maxLength": 140 },
+        "inputModalities": { "type": "array" },
+        "rawLogExcerpt": { "type": "string", "maxLength": 1200 },
+        "audioTranscript": { "type": "string", "maxLength": 1200 },
+        "observableEvidence": { "type": "array" },
+        "possibleExplanations": { "type": "array" },
+        "missingInformation": { "type": "array" },
+        "safeNextActions": { "type": "array" },
+        "kbReferences": { "type": "array" },
+        "safetyEscalationRequired": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "assetId", "assetName", "inputModalities", "observableEvidence", "safeNextActions", "safetyEscalationRequired", "createdAt"]
+    },
+    "MaintenanceRecommendation": {
+      "title": "Maintenance Recommendation",
+      "description": "Evidence-grounded maintenance recommendation generated by the Maintenance Agent requiring explicit human review and authorization.",
+      "type": "object",
+      "properties": {
+        "recommendationId": { "type": "string", "maxLength": 128 },
+        "dedupeKey": { "type": "string", "maxLength": 64 },
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "equipmentId": { "type": "string", "maxLength": 128 },
+        "equipmentName": { "type": "string", "maxLength": 140 },
+        "equipmentCategory": { "type": "string", "enum": ["Solar PV", "Inverter", "LFP Battery", "Battery Management System"] },
+        "manufacturer": { "type": "string", "maxLength": 120 },
+        "model": { "type": "string", "maxLength": 120 },
+        "faultId": { "type": "string", "maxLength": 128 },
+        "category": { "type": "string", "enum": ["PREVENTIVE_MAINTENANCE", "CONDITION_BASED_MAINTENANCE", "TECHNICIAN_INSPECTION", "SAFETY_ESCALATION", "DOCUMENTATION_REVIEW", "RECURRING_FAULT_REVIEW"] },
+        "priority": { "type": "string", "enum": ["low", "medium", "high", "critical"] },
+        "priorityLevel": { "type": "string", "enum": ["LOW", "MEDIUM", "HIGH", "CRITICAL"] },
+        "reason": { "type": "string", "maxLength": 1500 },
+        "recommendation": { "type": "string", "maxLength": 1500 },
+        "evidence": { "type": "array" },
+        "evidenceReferences": { "type": "array" },
+        "relatedFaultEvents": { "type": "array" },
+        "relatedDiagnostics": { "type": "array" },
+        "relatedTroubleshootingGuides": { "type": "array" },
+        "suggestedAction": { "type": "string", "maxLength": 1000 },
+        "recommendedAssessment": { "type": "string", "maxLength": 1500 },
+        "qualificationRequirements": { "type": "array" },
+        "documentationReferences": { "type": "array" },
+        "documentationNotice": { "type": "string", "maxLength": 600 },
+        "safetyWarnings": { "type": "array" },
+        "escalationRequired": { "type": "boolean" },
+        "requiresHumanReview": { "type": "boolean" },
+        "uncertaintyWarnings": { "type": "array" },
+        "isRecurringIssue": { "type": "boolean" },
+        "recurringFaultCount": { "type": "number" },
+        "suggestedReviewDate": { "type": "string", "maxLength": 40 },
+        "scheduleBasis": { "type": "string", "maxLength": 600 },
+        "status": { "type": "string", "enum": ["PENDING_REVIEW", "SCHEDULED", "IN_PROGRESS", "COMPLETED", "DISMISSED"] },
+        "approvalStatus": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "aiSynthesisStatus": { "type": "string", "enum": ["COMPLETED", "SKIPPED", "UNAVAILABLE", "FAILED"] },
+        "geminiModelUsed": { "type": "string", "maxLength": 80 },
+        "aiErrorNotice": { "type": "string", "maxLength": 400 },
+        "distinctionNotice": { "type": "string", "maxLength": 400 },
+        "createdByAgent": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["recommendationId", "ownerUid", "equipmentId", "recommendation", "priority", "evidenceReferences", "approvalStatus", "createdAt", "updatedAt"]
+    },
+    "WorkOrder": {
+      "title": "Maintenance Work Order",
+      "description": "Human-governed maintenance work order tracking approval workflow, assignment, progress, and completion. Never auto-created as approved.",
+      "type": "object",
+      "properties": {
+        "workOrderId": { "type": "string", "maxLength": 128 },
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "orderCode": { "type": "string", "maxLength": 40 },
+        "assetId": { "type": "string", "maxLength": 128 },
+        "equipmentId": { "type": "string", "maxLength": 128 },
+        "assetName": { "type": "string", "maxLength": 140 },
+        "equipmentName": { "type": "string", "maxLength": 140 },
+        "recommendationId": { "type": "string", "maxLength": 128 },
+        "faultEventId": { "type": "string", "maxLength": 128 },
+        "diagnosticId": { "type": "string", "maxLength": 128 },
+        "troubleshootingGuideId": { "type": "string", "maxLength": 128 },
+        "assignedTechnician": { "type": "string", "maxLength": 128 },
+        "assignedTechnicianId": { "type": "string", "maxLength": 128 },
+        "assignedTechnicianName": { "type": "string", "maxLength": 120 },
+        "title": { "type": "string", "maxLength": 180 },
+        "description": { "type": "string", "maxLength": 1500 },
+        "taskDescription": { "type": "string", "maxLength": 1500 },
+        "evidenceSummary": { "type": "string", "maxLength": 1500 },
+        "priority": { "type": "string", "enum": ["low", "medium", "high", "critical"] },
+        "priorityLevel": { "type": "string", "enum": ["LOW", "MEDIUM", "HIGH", "CRITICAL"] },
+        "requiredQualifications": { "type": "array" },
+        "requiredDocumentation": { "type": "array" },
+        "safetyWarnings": { "type": "array" },
+        "status": { "type": "string", "enum": ["open", "in_progress", "pending_verification", "completed"] },
+        "workStatus": { "type": "string", "enum": ["DRAFT", "PENDING_APPROVAL", "APPROVED", "ASSIGNED", "IN_PROGRESS", "COMPLETED", "REJECTED", "CANCELLED", "ON_HOLD"] },
+        "approvalStatus": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "workApprovalStatus": { "type": "string", "enum": ["PENDING_APPROVAL", "APPROVED", "REJECTED"] },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "approvedBy": { "type": "string", "maxLength": 128 },
+        "approvedByName": { "type": "string", "maxLength": 120 },
+        "approvedAt": { "type": "string", "format": "date-time" },
+        "rejectionReason": { "type": "string", "maxLength": 600 },
+        "completionNotes": { "type": "string", "maxLength": 1500 },
+        "completedBy": { "type": "string", "maxLength": 128 },
+        "completedAt": { "type": "string", "format": "date-time", "maxLength": 64 },
+        "source": { "type": "string", "enum": ["manual", "agent_proposal", "multimodal_diagnosis", "anomaly"] },
+        "assignedRole": { "type": "string", "enum": ["technician", "manager"] },
+        "linkedAnomalyId": { "type": "string", "maxLength": 128 },
+        "linkedDiagnosisId": { "type": "string", "maxLength": 128 },
+        "checklistItems": { "type": "array" },
+        "dueDate": { "type": "string", "maxLength": 40 },
+        "proposedDate": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "createdAt", "updatedAt"]
+    },
+    "TechnicalDocument": {
+      "title": "Technical Document",
+      "description": "Metadata and external storage reference for uploaded technical manuals (no large binary payloads in Firestore).",
+      "type": "object",
+      "properties": {
+        "documentId": { "type": "string", "maxLength": 128 },
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "equipmentType": { "type": "string", "enum": ["Solar PV", "Inverter", "LFP Battery", "Battery Management System", "General"] },
+        "documentName": { "type": "string", "maxLength": 180 },
+        "title": { "type": "string", "maxLength": 180 },
+        "manufacturer": { "type": "string", "maxLength": 120 },
+        "equipmentModel": { "type": "string", "maxLength": 120 },
+        "documentType": { "type": "string", "enum": ["oem_manual", "service_bulletin", "datasheet", "error_code_table", "troubleshooting_guide", "safety_standard", "maintenance_checklist", "other"] },
+        "category": { "type": "string", "enum": ["solar_inverter", "bms_service", "safety_reference", "custom"] },
+        "version": { "type": "string", "maxLength": 48 },
+        "contentHash": { "type": "string", "maxLength": 64 },
+        "extractionQuality": { "type": "string", "enum": ["HIGH", "MODERATE", "LOW_TEXT_WARNING", "FAILED"] },
+        "extractionWarning": { "type": "string", "maxLength": 500 },
+        "pageCount": { "type": "number" },
+        "chunkCount": { "type": "number" },
+        "embeddedCount": { "type": "number" },
+        "mimeType": { "type": "string", "maxLength": 120 },
+        "fileSizeBytes": { "type": "number" },
+        "uploadedBy": { "type": "string", "maxLength": 128 },
+        "storageReference": { "type": "string", "maxLength": 512 },
+        "documentStatus": { "type": "string", "enum": ["uploaded", "indexed", "failed", "archived"] },
+        "uploadedAt": { "type": "string", "format": "date-time", "maxLength": 64 },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["documentId", "ownerUid", "equipmentType", "documentName", "storageReference", "documentStatus", "uploadedAt", "createdAt"]
+    },
+    "DocumentChunk": {
+      "title": "Indexed Document Chunk",
+      "description": "Metadata-tagged extracted text chunk for Phase 8 Technical Knowledge Engine RAG retrieval (no raw binaries).",
+      "type": "object",
+      "properties": {
+        "chunkId": { "type": "string", "maxLength": 128 },
+        "documentId": { "type": "string", "maxLength": 128 },
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 180 },
+        "manufacturer": { "type": "string", "maxLength": 120 },
+        "equipmentModel": { "type": "string", "maxLength": 120 },
+        "equipmentType": { "type": "string", "enum": ["Solar PV", "Inverter", "LFP Battery", "Battery Management System", "General"] },
+        "documentType": { "type": "string", "enum": ["oem_manual", "service_bulletin", "datasheet", "error_code_table", "troubleshooting_guide", "safety_standard", "maintenance_checklist", "other"] },
+        "category": { "type": "string", "enum": ["solar_inverter", "bms_service", "safety_reference", "custom"] },
+        "version": { "type": "string", "maxLength": 48 },
+        "pageNumber": { "type": "number" },
+        "sectionHeading": { "type": "string", "maxLength": 180 },
+        "chunkIndex": { "type": "number" },
+        "content": { "type": "string", "maxLength": 2400 },
+        "contentHash": { "type": "string", "maxLength": 64 },
+        "uploadedBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["chunkId", "documentId", "ownerUid", "title", "pageNumber", "sectionHeading", "chunkIndex", "content", "createdAt"]
+    },
+    "MultimodalAnalysis": {
+      "title": "Multimodal Image Intelligence Analysis",
+      "description": "Structured Phase 8 equipment photograph assessment record (metadata reference only; never stores raw image bytes).",
+      "type": "object",
+      "properties": {
+        "analysisId": { "type": "string", "maxLength": 128 },
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "equipmentId": { "type": "string", "maxLength": 128 },
+        "equipmentName": { "type": "string", "maxLength": 140 },
+        "imageCategory": { "type": "string", "enum": ["solar_panel", "inverter_display", "equipment_label", "bms_screen", "warning_indicator", "maintenance_photo", "other"] },
+        "imageReference": { "type": "object" },
+        "imageQualityAdequacy": { "type": "string", "enum": ["ADEQUATE", "LOW_CLARITY", "UNREADABLE"] },
+        "observedVisibleFeatures": { "type": "array" },
+        "possibleAbnormalities": { "type": "array" },
+        "readableTextOrErrorCodes": { "type": "array" },
+        "relevantEquipmentContext": { "type": "object" },
+        "evidenceLimitations": { "type": "array" },
+        "recommendedNextAssessment": { "type": "array" },
+        "escalationRequirement": { "type": "object" },
+        "aiSynthesisStatus": { "type": "string", "enum": ["COMPLETED", "UNAVAILABLE", "FAILED"] },
+        "geminiModelUsed": { "type": "string", "maxLength": 80 },
+        "aiErrorNotice": { "type": "string", "maxLength": 400 },
+        "timestamp": { "type": "string", "format": "date-time", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["analysisId", "ownerUid", "imageReference", "imageQualityAdequacy", "observedVisibleFeatures", "evidenceLimitations", "recommendedNextAssessment", "escalationRequirement", "timestamp", "createdAt"]
+    },
+    "ErrorLogAnalysis": {
+      "title": "Structured Error Log Analysis",
+      "description": "Parsed equipment diagnostic export and manufacturer-scoped error code assessment.",
+      "type": "object",
+      "properties": {
+        "analysisId": { "type": "string", "maxLength": 128 },
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "equipmentId": { "type": "string", "maxLength": 128 },
+        "equipmentName": { "type": "string", "maxLength": 140 },
+        "manufacturer": { "type": "string", "maxLength": 120 },
+        "model": { "type": "string", "maxLength": 120 },
+        "parsedLogSummary": { "type": "object" },
+        "identifiedErrorCodes": { "type": "array" },
+        "supportingEvidence": { "type": "array" },
+        "possibleExplanations": { "type": "array" },
+        "missingInformation": { "type": "array" },
+        "diagnosticLimitations": { "type": "array" },
+        "relevantTechnicalReferences": { "type": "array" },
+        "escalationRequirement": { "type": "object" },
+        "aiSynthesisStatus": { "type": "string", "enum": ["COMPLETED", "SKIPPED", "UNAVAILABLE", "FAILED"] },
+        "geminiModelUsed": { "type": "string", "maxLength": 80 },
+        "aiErrorNotice": { "type": "string", "maxLength": 400 },
+        "timestamp": { "type": "string", "format": "date-time", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["analysisId", "ownerUid", "parsedLogSummary", "identifiedErrorCodes", "supportingEvidence", "missingInformation", "diagnosticLimitations", "timestamp", "createdAt"]
+    },
+    "KnowledgeQuery": {
+      "title": "Grounded Knowledge Query Record",
+      "description": "Persisted Technical Knowledge Engine (RAG) question and strictly cited response record.",
+      "type": "object",
+      "properties": {
+        "queryId": { "type": "string", "maxLength": 128 },
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "equipmentId": { "type": "string", "maxLength": 128 },
+        "manufacturer": { "type": "string", "maxLength": 120 },
+        "equipmentModel": { "type": "string", "maxLength": 120 },
+        "selectedDocumentIds": { "type": "array" },
+        "queryText": { "type": "string", "maxLength": 1200 },
+        "answer": { "type": "string", "maxLength": 3000 },
+        "documentedInformation": { "type": "array" },
+        "aiInterpretation": { "type": "array" },
+        "insufficientEvidence": { "type": "array" },
+        "citations": { "type": "array" },
+        "evidenceQuality": { "type": "string", "enum": ["HIGH", "MODERATE", "LOW", "INSUFFICIENT"] },
+        "missingDocumentWarning": { "type": "string", "maxLength": 600 },
+        "abstained": { "type": "boolean" },
+        "modelUsed": { "type": "string", "maxLength": 80 },
+        "aiSynthesisStatus": { "type": "string", "enum": ["COMPLETED", "ABSTAINED", "UNAVAILABLE", "FAILED"] },
+        "timestamp": { "type": "string", "format": "date-time", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["queryId", "ownerUid", "queryText", "answer", "documentedInformation", "aiInterpretation", "insufficientEvidence", "evidenceQuality", "abstained", "timestamp", "createdAt"]
+    },
+    "KnowledgeDocument": {
+      "title": "Knowledge Document",
+      "description": "Indexed technical manual or sample demonstration reference document.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 180 },
+        "category": { "type": "string", "enum": ["solar_inverter", "bms_service", "safety_reference", "custom"] },
+        "sourceType": { "type": "string", "enum": ["sample_demo", "uploaded"] },
+        "chunkCount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "title", "category", "sourceType", "chunkCount", "createdAt"]
+    },
+    "KnowledgeChunk": {
+      "title": "Knowledge Chunk",
+      "description": "Text chunk belonging to a KnowledgeDocument.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "chunkIndex": { "type": "number" },
+        "sectionTitle": { "type": "string", "maxLength": 180 },
+        "content": { "type": "string", "maxLength": 2400 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "chunkIndex", "sectionTitle", "content", "createdAt"]
+    },
+    "MaintenanceHistoryRecord": {
+      "title": "Maintenance History Record",
+      "description": "Immutable maintenance audit log capturing completed work orders and human-verified field interventions.",
+      "type": "object",
+      "properties": {
+        "historyId": { "type": "string", "maxLength": 128 },
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "equipmentId": { "type": "string", "maxLength": 128 },
+        "equipmentName": { "type": "string", "maxLength": 140 },
+        "workOrderId": { "type": "string", "maxLength": 128 },
+        "technicianId": { "type": "string", "maxLength": 128 },
+        "completedBy": { "type": "string", "maxLength": 128 },
+        "maintenanceType": { "type": "string", "maxLength": 80 },
+        "workSummary": { "type": "string", "maxLength": 1500 },
+        "maintenanceDescription": { "type": "string", "maxLength": 1500 },
+        "completionNotes": { "type": "string", "maxLength": 1500 },
+        "completedAt": { "type": "string", "format": "date-time", "maxLength": 64 },
+        "completionStatus": { "type": "string", "enum": ["completed", "verified", "escalated", "cancelled"] },
+        "supportingDocuments": { "type": "array" },
+        "relatedFaultEvents": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["historyId", "ownerUid", "equipmentId", "workOrderId", "maintenanceDescription", "completedBy", "completionStatus", "createdAt"]
+    },
+    "AuditLog": {
+      "title": "Audit Log",
+      "description": "Immutable human action audit log for work order approvals, rejections, assignments, status transitions, and completions.",
+      "type": "object",
+      "properties": {
+        "auditId": { "type": "string", "maxLength": 128 },
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "userRole": { "type": "string", "enum": ["technician", "manager", "admin"] },
+        "action": { "type": "string", "maxLength": 80 },
+        "resourceType": { "type": "string", "enum": ["WORK_ORDER", "MAINTENANCE_RECOMMENDATION", "MAINTENANCE_HISTORY"] },
+        "resourceId": { "type": "string", "maxLength": 128 },
+        "previousStatus": { "type": "string", "maxLength": 64 },
+        "newStatus": { "type": "string", "maxLength": 64 },
+        "notes": { "type": "string", "maxLength": 500 },
+        "timestamp": { "type": "string", "format": "date-time", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["auditId", "ownerUid", "userId", "userRole", "action", "resourceType", "resourceId", "previousStatus", "newStatus", "timestamp", "createdAt"]
+    },
+    "MaintenanceReport": {
+      "title": "Maintenance Report",
+      "description": "Generated incident, fleet health, or maintenance history compliance report.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "reportCode": { "type": "string", "maxLength": 40 },
+        "reportType": { "type": "string", "enum": ["incident_summary", "fleet_health", "maintenance_audit"] },
+        "title": { "type": "string", "maxLength": 180 },
+        "executiveSummary": { "type": "string", "maxLength": 2000 },
+        "findingsMarkdown": { "type": "string", "maxLength": 12000 },
+        "recordCountsSummary": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "reportCode", "reportType", "title", "executiveSummary", "findingsMarkdown", "createdAt"]
+    },
+    "AgentSession": {
+      "title": "Agent Investigation Session",
+      "description": "Multi-agent maintenance copilot session metadata.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "assetId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 180 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "title", "createdAt", "updatedAt"]
+    },
+    "AgentMessage": {
+      "title": "Agent Message",
+      "description": "Single message turn inside an agent session.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "role": { "type": "string", "enum": ["user", "assistant"] },
+        "content": { "type": "string", "maxLength": 6000 },
+        "agentRolesUsed": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "role", "content", "createdAt"]
+    },
+    "EquipmentHealthAssessment": {
+      "title": "Equipment Health Assessment",
+      "description": "Structured, evidence-based equipment health intelligence record with transparent inputs, data completeness, limitations, and human-review requirements.",
+      "type": "object",
+      "properties": {
+        "assessmentId": { "type": "string", "maxLength": 128 },
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "equipmentId": { "type": "string", "maxLength": 128 },
+        "equipmentName": { "type": "string", "maxLength": 140 },
+        "equipmentType": { "type": "string", "enum": ["Solar PV", "Inverter", "LFP Battery", "Battery Management System"] },
+        "overallCondition": { "type": "string", "enum": ["NORMAL", "ATTENTION_REQUIRED", "FAULT_DETECTED", "CRITICAL_ESCALATION", "DATA_UNAVAILABLE", "INSUFFICIENT_CONFIGURATION"] },
+        "healthIndex": { "type": "object" },
+        "dataCompleteness": { "type": "object" },
+        "telemetryFreshness": { "type": "object" },
+        "dataSourceSummary": { "type": "object" },
+        "supportingMeasurements": { "type": "array" },
+        "historicalTrends": { "type": "array" },
+        "recentFaultSummary": { "type": "object" },
+        "missingInformation": { "type": "array" },
+        "limitations": { "type": "array" },
+        "maintenanceReviewRequired": { "type": "boolean" },
+        "recommendedReviewReason": { "type": "string", "maxLength": 600 },
+        "assessedAt": { "type": "string", "format": "date-time", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["assessmentId", "ownerUid", "equipmentId", "equipmentType", "overallCondition", "maintenanceReviewRequired", "assessedAt", "createdAt"]
+    },
+    "PredictiveInsight": {
+      "title": "Predictive Maintenance Insight",
+      "description": "Evidence-based predictive maintenance signal distinguishing observed deterioration, recurring faults, and insufficient data without fabricating RUL or failure dates.",
+      "type": "object",
+      "properties": {
+        "insightId": { "type": "string", "maxLength": 128 },
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "equipmentId": { "type": "string", "maxLength": 128 },
+        "equipmentName": { "type": "string", "maxLength": 140 },
+        "equipmentType": { "type": "string", "enum": ["Solar PV", "Inverter", "LFP Battery", "Battery Management System"] },
+        "outcome": { "type": "string", "enum": ["CONDITION_STABLE", "TREND_REQUIRES_REVIEW", "RECURRING_FAULT_PATTERN", "MAINTENANCE_ASSESSMENT_RECOMMENDED", "INSUFFICIENT_DATA"] },
+        "summary": { "type": "string", "maxLength": 1200 },
+        "reasoning": { "type": "array" },
+        "supportingEvidence": { "type": "array" },
+        "limitations": { "type": "array" },
+        "uncertaintyWarnings": { "type": "array" },
+        "missingData": { "type": "array" },
+        "dataSourceSummary": { "type": "object" },
+        "maintenanceActionNeeded": { "type": "boolean" },
+        "safetyEscalationRequired": { "type": "boolean" },
+        "aiExplanationStatus": { "type": "string", "enum": ["COMPLETED", "SKIPPED", "UNAVAILABLE", "FAILED"] },
+        "aiExplanationText": { "type": "string", "maxLength": 1200 },
+        "geminiModelUsed": { "type": "string", "maxLength": 80 },
+        "generatedAt": { "type": "string", "format": "date-time", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["insightId", "ownerUid", "equipmentId", "equipmentType", "outcome", "summary", "maintenanceActionNeeded", "safetyEscalationRequired", "generatedAt", "createdAt"]
+    },
+    "EquipmentAnalyticsSnapshot": {
+      "title": "Equipment Analytics Snapshot",
+      "description": "Persisted time-window statistical analytics summary computed from validated Firestore telemetry.",
+      "type": "object",
+      "properties": {
+        "snapshotId": { "type": "string", "maxLength": 128 },
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "equipmentId": { "type": "string", "maxLength": 128 },
+        "equipmentType": { "type": "string", "enum": ["Solar PV", "Inverter", "LFP Battery", "Battery Management System"] },
+        "timeWindow": { "type": "string", "maxLength": 64 },
+        "fromTimestamp": { "type": "string", "maxLength": 64 },
+        "toTimestamp": { "type": "string", "maxLength": 64 },
+        "sampleCount": { "type": "number" },
+        "dataSourcesPresent": { "type": "array" },
+        "containsSimulatedData": { "type": "boolean" },
+        "metricStats": { "type": "array" },
+        "sensorQuality": { "type": "object" },
+        "specComparisonSummary": { "type": "array" },
+        "limitations": { "type": "array" },
+        "generatedAt": { "type": "string", "format": "date-time", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["snapshotId", "ownerUid", "equipmentId", "equipmentType", "timeWindow", "sampleCount", "containsSimulatedData", "generatedAt", "createdAt"]
+    },
+    "OperationalReportSnapshot": {
+      "title": "Operational Maintenance Report Snapshot",
+      "description": "Immutable Phase 10 maintenance/executive report snapshot and external PDF storage reference.",
+      "type": "object",
+      "properties": {
+        "reportId": { "type": "string", "maxLength": 128 },
+        "reportCode": { "type": "string", "maxLength": 48 },
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "reportType": {
+          "type": "string",
+          "enum": [
+            "EQUIPMENT_HEALTH_REPORT",
+            "FAULT_INVESTIGATION_REPORT",
+            "PREVENTIVE_MAINTENANCE_REPORT",
+            "COMPLETED_WORK_ORDER_REPORT",
+            "TELEMETRY_ANALYSIS_REPORT",
+            "PERIODIC_MAINTENANCE_SUMMARY",
+            "EXECUTIVE_OPERATIONAL_REPORT"
+          ]
+        },
+        "title": { "type": "string", "maxLength": 200 },
+        "equipmentId": { "type": "string", "maxLength": 128 },
+        "equipmentName": { "type": "string", "maxLength": 160 },
+        "equipmentCategory": { "type": "string", "maxLength": 64 },
+        "equipmentModel": { "type": "string", "maxLength": 140 },
+        "faultId": { "type": "string", "maxLength": 128 },
+        "workOrderId": { "type": "string", "maxLength": 128 },
+        "reportingPeriod": { "type": "object" },
+        "dataProvenance": { "type": "string", "enum": ["SIMULATED", "MANUAL_ENTRY", "INGESTED_PAYLOAD", "MIXED", "NONE"] },
+        "containsSimulatedData": { "type": "boolean" },
+        "sourceRecordReferences": { "type": "array" },
+        "sourceCounts": { "type": "object" },
+        "executiveSummary": { "type": "string", "maxLength": 3000 },
+        "aiSummaryStatus": { "type": "string", "enum": ["COMPLETED", "SKIPPED", "UNAVAILABLE", "FAILED"] },
+        "aiGeneratedSummary": { "type": "string", "maxLength": 3000 },
+        "aiModelUsed": { "type": "string", "maxLength": 80 },
+        "aiErrorNotice": { "type": "string", "maxLength": 400 },
+        "limitations": { "type": "array" },
+        "generatedBy": { "type": "string", "maxLength": 128 },
+        "generatedAt": { "type": "string", "format": "date-time", "maxLength": 64 },
+        "fileStorageReference": { "type": "string", "maxLength": 260 },
+        "fileSizeBytes": { "type": "number" },
+        "pdfSha256": { "type": "string", "maxLength": 128 },
+        "reportStatus": { "type": "string", "enum": ["GENERATING", "COMPLETED", "FAILED"] },
+        "failureReason": { "type": "string", "maxLength": 500 },
+        "dataSnapshotVersion": { "type": "string", "maxLength": 128 },
+        "reportPayload": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "reportId", "reportCode", "ownerUid", "reportType", "title",
+        "reportingPeriod", "dataProvenance", "containsSimulatedData",
+        "sourceRecordReferences", "executiveSummary", "aiSummaryStatus",
+        "generatedBy", "generatedAt", "fileStorageReference", "fileSizeBytes",
+        "reportStatus", "dataSnapshotVersion", "reportPayload",
+        "createdAt", "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profile, immutable authorization role, and UI persona isolated strictly to owner."
+    },
+    "/sites/{siteId}": {
+      "schema": { "$ref": "#/entities/Site" },
+      "description": "Monitored renewable energy sites."
+    },
+    "/equipment/{equipmentId}": {
+      "schema": { "$ref": "#/entities/EquipmentAsset" },
+      "description": "Solar PV arrays, Inverters, LFP Batteries, and Battery Management Systems."
+    },
+    "/equipment/{equipmentId}/telemetrySnapshots/{snapshotId}": {
+      "schema": { "$ref": "#/entities/TelemetrySnapshot" },
+      "description": "Legacy subcollection discrete telemetry snapshots."
+    },
+    "/telemetry/{telemetryId}": {
+      "schema": { "$ref": "#/entities/TelemetryRecord" },
+      "description": "Validated equipment telemetry readings with explicit data source tags."
+    },
+    "/faultEvents/{faultId}": {
+      "schema": { "$ref": "#/entities/FaultEvent" },
+      "description": "Explainable, deduplicated fault events generated by the Fault Detection Agent."
+    },
+    "/monitoringResults/{monitoringId}": {
+      "schema": { "$ref": "#/entities/MonitoringResult" },
+      "description": "Structured monitoring evaluations produced by the Monitoring Agent."
+    },
+    "/agentRuns/{runId}": {
+      "schema": { "$ref": "#/entities/AgentRunMetadata" },
+      "description": "Immutable execution audit metadata for Monitoring and Fault Detection Agent runs."
+    },
+    "/anomalies/{anomalyId}": {
+      "schema": { "$ref": "#/entities/AnomalyRecord" },
+      "description": "Logged deterministic anomalies."
+    },
+    "/diagnosticReports/{reportId}": {
+      "schema": { "$ref": "#/entities/DiagnosticReport" },
+      "description": "Evidence-grounded diagnostic reports produced by the Diagnostic Agent."
+    },
+    "/troubleshootingGuides/{guideId}": {
+      "schema": { "$ref": "#/entities/TroubleshootingGuide" },
+      "description": "Safe, non-hazardous troubleshooting and escalation guides produced by the Troubleshooting Agent."
+    },
+    "/faultDiagnoses/{diagnosisId}": {
+      "schema": { "$ref": "#/entities/FaultDiagnosis" },
+      "description": "Multimodal evidence-based fault diagnoses."
+    },
+    "/maintenanceRecommendations/{recommendationId}": {
+      "schema": { "$ref": "#/entities/MaintenanceRecommendation" },
+      "description": "Maintenance recommendations requiring explicit human approval."
+    },
+    "/workOrders/{workOrderId}": {
+      "schema": { "$ref": "#/entities/WorkOrder" },
+      "description": "Maintenance work orders with explicit approval workflow."
+    },
+    "/technicalDocuments/{documentId}": {
+      "schema": { "$ref": "#/entities/TechnicalDocument" },
+      "description": "Technical document metadata, version hash, and external storage references."
+    },
+    "/documentChunks/{chunkId}": {
+      "schema": { "$ref": "#/entities/DocumentChunk" },
+      "description": "Metadata-tagged indexed document text chunks for Phase 8 RAG retrieval."
+    },
+    "/multimodalAnalyses/{analysisId}": {
+      "schema": { "$ref": "#/entities/MultimodalAnalysis" },
+      "description": "Phase 8 multimodal equipment image intelligence assessments (metadata reference only)."
+    },
+    "/errorLogAnalyses/{analysisId}": {
+      "schema": { "$ref": "#/entities/ErrorLogAnalysis" },
+      "description": "Phase 8 structured equipment error log intelligence assessments."
+    },
+    "/knowledgeQueries/{queryId}": {
+      "schema": { "$ref": "#/entities/KnowledgeQuery" },
+      "description": "Phase 8 persisted grounded knowledge queries and cited responses."
+    },
+    "/knowledgeDocuments/{docId}": {
+      "schema": { "$ref": "#/entities/KnowledgeDocument" },
+      "description": "Technical document library metadata."
+    },
+    "/knowledgeDocuments/{docId}/chunks/{chunkId}": {
+      "schema": { "$ref": "#/entities/KnowledgeChunk" },
+      "description": "Chunked content of indexed knowledge documents."
+    },
+    "/maintenanceHistory/{historyId}": {
+      "schema": { "$ref": "#/entities/MaintenanceHistoryRecord" },
+      "description": "Immutable maintenance completion and audit history."
+    },
+    "/auditLogs/{auditId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Immutable human action audit logs for work order and maintenance governance."
+    },
+    "/maintenanceReports/{reportId}": {
+      "schema": { "$ref": "#/entities/MaintenanceReport" },
+      "description": "Generated maintenance & fleet health reports."
+    },
+    "/agentSessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/AgentSession" },
+      "description": "Autonomous AI Maintenance Agent investigation sessions."
+    },
+    "/agentSessions/{sessionId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/AgentMessage" },
+      "description": "Messages belonging to an agent investigation session."
+    },
+    "/equipmentHealthAssessments/{assessmentId}": {
+      "schema": { "$ref": "#/entities/EquipmentHealthAssessment" },
+      "description": "Phase 9 evidence-based equipment health intelligence assessments."
+    },
+    "/predictiveInsights/{insightId}": {
+      "schema": { "$ref": "#/entities/PredictiveInsight" },
+      "description": "Phase 9 evidence-based predictive maintenance insights."
+    },
+    "/equipmentAnalyticsSnapshots/{snapshotId}": {
+      "schema": { "$ref": "#/entities/EquipmentAnalyticsSnapshot" },
+      "description": "Phase 9 time-window statistical telemetry analytics snapshots."
+    },
+    "/reports/{reportId}": {
+      "schema": { "$ref": "#/entities/OperationalReportSnapshot" },
+      "description": "Phase 10 immutable evidence-based maintenance and executive report snapshots with external PDF references."
+    }
+  }
+}

@@ -1,0 +1,1609 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 1: Global Deny-by-Default Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Shared Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isVerifiedUser() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser()
+        && (
+          request.auth.token.email == 'rixhiii27@gmail.com'
+          || exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+        );
+    }
+
+    function isManager() {
+      return isAdmin()
+        || (
+          isVerifiedUser()
+          && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+          && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'manager'
+        );
+    }
+
+    function isStringBounded(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isStringListBounded(val, maxItems) {
+      return val is list && val.size() <= maxItems && (val.size() == 0 || val[0] is string);
+    }
+
+    function isMapListBounded(val, maxItems) {
+      return val is list && val.size() <= maxItems && (val.size() == 0 || val[0] is map);
+    }
+
+    function isMapBounded(val, maxKeys) {
+      return val is map && val.keys().size() <= maxKeys;
+    }
+
+    // Validation Blueprints (Pillar 2)
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'displayPersona', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'displayPersona', 'activeSiteId', 'createdAt', 'updatedAt'])
+        && data.uid == request.auth.uid
+        && isStringBounded(data.email, 3, 254)
+        && isStringBounded(data.displayName, 1, 120)
+        && (!('role' in data) || data.role in ['technician', 'manager', 'admin'])
+        && data.displayPersona in ['technician', 'manager']
+        && (!('activeSiteId' in data) || isStringBounded(data.activeSiteId, 1, 128))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSite(data) {
+      return data.keys().hasAll(['ownerUid', 'name', 'location', 'capacityKw', 'storageKwh', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerUid', 'name', 'location', 'capacityKw', 'storageKwh', 'status', 'createdAt', 'updatedAt'])
+        && data.ownerUid == request.auth.uid
+        && isStringBounded(data.name, 1, 140)
+        && isStringBounded(data.location, 1, 160)
+        && data.capacityKw is number && data.capacityKw >= 0
+        && data.storageKwh is number && data.storageKwh >= 0
+        && data.status in ['operational', 'attention', 'critical']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidEquipment(data, equipmentId) {
+      return data.keys().hasAll(['ownerUid', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'equipmentId', 'ownerUid', 'siteId', 'assetCode', 'name', 'equipmentName',
+          'category', 'equipmentType', 'manufacturer', 'model', 'installationLocation',
+          'nominalVoltageV', 'maxVoltageV', 'ratedPowerKw', 'maxCurrentA',
+          'operatingTempMinC', 'operatingTempMaxC', 'healthStatus', 'operationalStatus',
+          'statusReason', 'provenance', 'dataSource', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerUid == request.auth.uid
+        && (!('equipmentId' in data) || data.equipmentId == equipmentId)
+        && (!('siteId' in data) || isValidId(data.siteId))
+        && (!('assetCode' in data) || isStringBounded(data.assetCode, 1, 48))
+        && (!('name' in data) || isStringBounded(data.name, 1, 140))
+        && (!('equipmentName' in data) || isStringBounded(data.equipmentName, 1, 140))
+        && (('name' in data) || ('equipmentName' in data))
+        && (!('category' in data) || data.category in ['solar_array', 'solar_inverter', 'bms_cabinet', 'lfp_battery'])
+        && (!('equipmentType' in data) || data.equipmentType in ['Solar PV', 'Inverter', 'LFP Battery', 'Battery Management System'])
+        && (!('manufacturer' in data) || isStringBounded(data.manufacturer, 0, 120))
+        && (!('model' in data) || isStringBounded(data.model, 0, 120))
+        && (!('installationLocation' in data) || isStringBounded(data.installationLocation, 0, 180))
+        && (!('nominalVoltageV' in data) || (data.nominalVoltageV is number && data.nominalVoltageV >= 0 && data.nominalVoltageV <= 5000))
+        && (!('maxVoltageV' in data) || (data.maxVoltageV is number && data.maxVoltageV >= 0 && data.maxVoltageV <= 5000))
+        && (!('ratedPowerKw' in data) || (data.ratedPowerKw is number && data.ratedPowerKw >= 0 && data.ratedPowerKw <= 100000))
+        && (!('maxCurrentA' in data) || (data.maxCurrentA is number && data.maxCurrentA >= 0 && data.maxCurrentA <= 20000))
+        && (!('operatingTempMinC' in data) || (data.operatingTempMinC is number && data.operatingTempMinC >= -100 && data.operatingTempMinC <= 150))
+        && (!('operatingTempMaxC' in data) || (data.operatingTempMaxC is number && data.operatingTempMaxC >= -100 && data.operatingTempMaxC <= 250))
+        && (!('healthStatus' in data) || data.healthStatus in ['nominal', 'warning', 'critical'])
+        && (!('operationalStatus' in data) || data.operationalStatus in ['operational', 'warning', 'critical', 'offline', 'maintenance'])
+        && (!('statusReason' in data) || isStringBounded(data.statusReason, 0, 300))
+        && (!('provenance' in data) || data.provenance in ['simulated', 'manual', 'hardware_payload'])
+        && (!('dataSource' in data) || data.dataSource in ['SIMULATED', 'MANUAL_ENTRY', 'INGESTED_PAYLOAD'])
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTelemetryRecord(data, telemetryId) {
+      return data.keys().hasAll([
+          'telemetryId', 'ownerUid', 'equipmentId', 'timestamp',
+          'dataSource', 'validationStatus', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'telemetryId', 'eventId', 'ownerUid', 'equipmentId', 'equipmentType',
+          'timestamp', 'receivedAt', 'dataSource', 'isSimulated',
+          'readings', 'units', 'originalUnits', 'originalReadings', 'unitConversions',
+          'validationStatus', 'validationNotes',
+          'voltage', 'current', 'temperature', 'power',
+          'stateOfCharge', 'cellDeltaMv', 'fanRpm', 'notes', 'createdAt'
+        ])
+        && data.telemetryId == telemetryId
+        && (!('eventId' in data) || isStringBounded(data.eventId, 2, 120))
+        && data.ownerUid == request.auth.uid
+        && isValidId(data.equipmentId)
+        && (!('equipmentType' in data) || data.equipmentType in ['Solar PV', 'Inverter', 'LFP Battery', 'Battery Management System'])
+        && isStringBounded(data.timestamp, 8, 64)
+        && (!('receivedAt' in data) || isStringBounded(data.receivedAt, 8, 64))
+        && data.dataSource in ['SIMULATED', 'MANUAL_ENTRY', 'INGESTED_PAYLOAD']
+        && (!('isSimulated' in data) || data.isSimulated is bool)
+        && (!('readings' in data) || (isMapBounded(data.readings, 12) && data.readings.keys().size() >= 1))
+        && (!('units' in data) || isMapBounded(data.units, 12))
+        && (!('originalUnits' in data) || isMapBounded(data.originalUnits, 12))
+        && (!('originalReadings' in data) || isMapBounded(data.originalReadings, 12))
+        && (!('unitConversions' in data) || isStringListBounded(data.unitConversions, 12))
+        && data.validationStatus in ['VALID', 'VALID_WITH_WARNINGS', 'FLAGGED']
+        && (!('validationNotes' in data) || isStringListBounded(data.validationNotes, 16))
+        && (('readings' in data) || (('voltage' in data) && ('current' in data) && ('temperature' in data)))
+        && (!('voltage' in data) || (data.voltage is number && data.voltage >= 0 && data.voltage <= 5000))
+        && (!('current' in data) || (data.current is number && data.current >= -20000 && data.current <= 20000))
+        && (!('temperature' in data) || (data.temperature is number && data.temperature >= -273.15 && data.temperature <= 500))
+        && (!('power' in data) || (data.power is number && data.power >= -100000 && data.power <= 100000))
+        && (!('stateOfCharge' in data) || (data.stateOfCharge is number && data.stateOfCharge >= 0 && data.stateOfCharge <= 100))
+        && (!('cellDeltaMv' in data) || (data.cellDeltaMv is number && data.cellDeltaMv >= 0 && data.cellDeltaMv <= 5000))
+        && (!('fanRpm' in data) || (data.fanRpm is number && data.fanRpm >= 0 && data.fanRpm <= 25000))
+        && (!('notes' in data) || isStringBounded(data.notes, 0, 600))
+        && data.createdAt is timestamp;
+    }
+
+    function isValidTelemetrySnapshot(data, assetId) {
+      return data.keys().hasAll(['ownerUid', 'assetId', 'provenance', 'voltageV', 'currentA', 'tempC', 'createdAt'])
+        && data.keys().hasOnly(['ownerUid', 'assetId', 'provenance', 'voltageV', 'currentA', 'tempC', 'cellDeltaMv', 'socPct', 'powerKw', 'fanRpm', 'notes', 'createdAt'])
+        && data.ownerUid == request.auth.uid
+        && data.assetId == assetId
+        && data.provenance in ['simulated', 'manual', 'hardware_payload']
+        && data.voltageV is number && data.voltageV >= 0 && data.voltageV <= 2500
+        && data.currentA is number && data.currentA >= -2000 && data.currentA <= 5000
+        && data.tempC is number && data.tempC >= -50 && data.tempC <= 200
+        && (!('cellDeltaMv' in data) || (data.cellDeltaMv is number && data.cellDeltaMv >= 0 && data.cellDeltaMv <= 2000))
+        && (!('socPct' in data) || (data.socPct is number && data.socPct >= 0 && data.socPct <= 100))
+        && (!('powerKw' in data) || (data.powerKw is number && data.powerKw >= -10000 && data.powerKw <= 50000))
+        && (!('fanRpm' in data) || (data.fanRpm is number && data.fanRpm >= 0 && data.fanRpm <= 15000))
+        && (!('notes' in data) || isStringBounded(data.notes, 0, 600))
+        && data.createdAt is timestamp;
+    }
+
+    function isValidFaultEvent(data, faultId) {
+      return data.keys().hasAll([
+          'faultId', 'ownerUid', 'equipmentId', 'detectedAt', 'faultCategory',
+          'severity', 'detectionSource', 'status', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'faultId', 'dedupeKey', 'ownerUid', 'equipmentId', 'equipmentName', 'equipmentType',
+          'monitoringId', 'detectedAt', 'lastObservedAt', 'observationCount', 'faultCategory',
+          'severity', 'eventStatus', 'status', 'observation', 'description',
+          'supportingEvidence', 'evidence', 'affectedMeasurements', 'detectionMethod',
+          'limitations', 'safetyGuidance', 'aiInterpretation', 'detectionSource',
+          'dataSource', 'isSimulated', 'statusReason', 'resolutionEvidence',
+          'createdAt', 'updatedAt'
+        ])
+        && data.faultId == faultId
+        && (!('dedupeKey' in data) || isStringBounded(data.dedupeKey, 1, 64))
+        && data.ownerUid == request.auth.uid
+        && isValidId(data.equipmentId)
+        && (!('equipmentName' in data) || isStringBounded(data.equipmentName, 1, 140))
+        && (!('equipmentType' in data) || data.equipmentType in ['Solar PV', 'Inverter', 'LFP Battery', 'Battery Management System'])
+        && (!('monitoringId' in data) || isStringBounded(data.monitoringId, 1, 128))
+        && isStringBounded(data.detectedAt, 8, 64)
+        && (!('lastObservedAt' in data) || isStringBounded(data.lastObservedAt, 8, 64))
+        && (!('observationCount' in data) || (data.observationCount is number && data.observationCount >= 1 && data.observationCount <= 100000))
+        && isStringBounded(data.faultCategory, 1, 120)
+        && data.severity in ['INFORMATIONAL', 'LOW', 'MEDIUM', 'HIGH', 'CRITICAL', 'low', 'medium', 'high', 'critical']
+        && (!('eventStatus' in data) || data.eventStatus in ['OBSERVED', 'INVESTIGATING', 'ESCALATED', 'RESOLVED', 'FALSE_POSITIVE'])
+        && data.status in ['open', 'acknowledged', 'resolved']
+        && (('observation' in data) || ('description' in data))
+        && (!('observation' in data) || isStringBounded(data.observation, 1, 1000))
+        && (!('description' in data) || isStringBounded(data.description, 1, 1000))
+        && (!('supportingEvidence' in data) || isStringListBounded(data.supportingEvidence, 12))
+        && (!('evidence' in data) || isStringBounded(data.evidence, 1, 1200))
+        && (!('affectedMeasurements' in data) || isStringListBounded(data.affectedMeasurements, 8))
+        && (!('detectionMethod' in data) || data.detectionMethod in ['RULE_BASED', 'TREND_BASED', 'MULTI_MEASUREMENT_CORRELATION', 'RULE_AND_TREND', 'CORRELATED_WITH_AI_INTERPRETATION'])
+        && (!('limitations' in data) || isStringListBounded(data.limitations, 8))
+        && (!('safetyGuidance' in data) || isStringBounded(data.safetyGuidance, 1, 600))
+        && (!('aiInterpretation' in data) || isMapBounded(data.aiInterpretation, 8))
+        && isStringBounded(data.detectionSource, 1, 80)
+        && (!('dataSource' in data) || data.dataSource in ['SIMULATED', 'MANUAL_ENTRY', 'INGESTED_PAYLOAD'])
+        && (!('isSimulated' in data) || data.isSimulated is bool)
+        && (!('statusReason' in data) || isStringBounded(data.statusReason, 1, 400))
+        && (!('resolutionEvidence' in data) || isStringBounded(data.resolutionEvidence, 8, 800))
+        && data.createdAt is timestamp
+        && (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
+    function isValidMonitoringResult(data, monitoringId) {
+      return data.keys().hasAll([
+          'monitoringId', 'ownerUid', 'equipmentId', 'equipmentType',
+          'monitoringTimestamp', 'dataSource', 'dataQualityStatus',
+          'monitoringStatus', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'monitoringId', 'ownerUid', 'equipmentId', 'equipmentName', 'equipmentType',
+          'operationalStatus', 'monitoringTimestamp', 'latestTelemetry', 'dataSource',
+          'isSimulated', 'dataQualityStatus', 'dataQualityIssues', 'observedConditions',
+          'detectedChanges', 'missingMeasurements', 'monitoringStatus', 'configurationStatus',
+          'missingSpecifications', 'historySummary', 'evidenceReferences', 'limitations',
+          'createdAt'
+        ])
+        && data.monitoringId == monitoringId
+        && data.ownerUid == request.auth.uid
+        && isValidId(data.equipmentId)
+        && (!('equipmentName' in data) || isStringBounded(data.equipmentName, 1, 140))
+        && data.equipmentType in ['Solar PV', 'Inverter', 'LFP Battery', 'Battery Management System']
+        && (!('operationalStatus' in data) || data.operationalStatus in ['operational', 'warning', 'critical', 'offline', 'maintenance'])
+        && isStringBounded(data.monitoringTimestamp, 8, 64)
+        && (!('latestTelemetry' in data) || isMapBounded(data.latestTelemetry, 12))
+        && data.dataSource in ['SIMULATED', 'MANUAL_ENTRY', 'INGESTED_PAYLOAD', 'NONE']
+        && (!('isSimulated' in data) || data.isSimulated is bool)
+        && data.dataQualityStatus in ['GOOD', 'DEGRADED', 'STALE', 'INVALID', 'NO_DATA']
+        && (!('dataQualityIssues' in data) || isStringListBounded(data.dataQualityIssues, 12))
+        && (!('observedConditions' in data) || isMapListBounded(data.observedConditions, 12))
+        && (!('detectedChanges' in data) || isMapListBounded(data.detectedChanges, 12))
+        && (!('missingMeasurements' in data) || isStringListBounded(data.missingMeasurements, 12))
+        && data.monitoringStatus in ['NOMINAL', 'ATTENTION', 'ABNORMAL', 'STALE_DATA', 'INSUFFICIENT_DATA', 'INSUFFICIENT_CONFIGURATION']
+        && (!('configurationStatus' in data) || data.configurationStatus in ['COMPLETE', 'PARTIAL', 'MISSING'])
+        && (!('missingSpecifications' in data) || isStringListBounded(data.missingSpecifications, 8))
+        && (!('historySummary' in data) || isMapBounded(data.historySummary, 14))
+        && (!('evidenceReferences' in data) || isMapListBounded(data.evidenceReferences, 16))
+        && (!('limitations' in data) || isStringListBounded(data.limitations, 12))
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAgentRun(data, runId) {
+      return data.keys().hasAll([
+          'runId', 'ownerUid', 'agentName', 'equipmentId', 'status', 'outcomeCode', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'runId', 'ownerUid', 'agentName', 'equipmentId', 'monitoringId',
+          'faultEventId', 'diagnosticId', 'guideId', 'recommendationId', 'workOrderId',
+          'status', 'outcomeCode', 'dataSource', 'recordsAnalyzed',
+          'faultsCreated', 'faultsUpdated', 'usedAiInterpretation', 'errorMessage',
+          'durationMs', 'createdAt'
+        ])
+        && data.runId == runId
+        && data.ownerUid == request.auth.uid
+        && data.agentName in [
+          'Monitoring Agent', 'Fault Detection Agent', 'Diagnostic Agent',
+          'Troubleshooting Agent', 'Maintenance Agent'
+        ]
+        && isValidId(data.equipmentId)
+        && (!('monitoringId' in data) || isStringBounded(data.monitoringId, 1, 128))
+        && (!('faultEventId' in data) || isStringBounded(data.faultEventId, 1, 128))
+        && (!('diagnosticId' in data) || isStringBounded(data.diagnosticId, 1, 128))
+        && (!('guideId' in data) || isStringBounded(data.guideId, 1, 128))
+        && (!('recommendationId' in data) || isStringBounded(data.recommendationId, 1, 128))
+        && (!('workOrderId' in data) || isStringBounded(data.workOrderId, 1, 128))
+        && data.status in ['COMPLETED', 'FAILED']
+        && isStringBounded(data.outcomeCode, 1, 64)
+        && (!('dataSource' in data) || data.dataSource in ['SIMULATED', 'MANUAL_ENTRY', 'INGESTED_PAYLOAD', 'NONE'])
+        && (!('recordsAnalyzed' in data) || (data.recordsAnalyzed is number && data.recordsAnalyzed >= 0 && data.recordsAnalyzed <= 10000))
+        && (!('faultsCreated' in data) || (data.faultsCreated is number && data.faultsCreated >= 0 && data.faultsCreated <= 100))
+        && (!('faultsUpdated' in data) || (data.faultsUpdated is number && data.faultsUpdated >= 0 && data.faultsUpdated <= 100))
+        && (!('usedAiInterpretation' in data) || data.usedAiInterpretation is bool)
+        && (!('errorMessage' in data) || isStringBounded(data.errorMessage, 1, 400))
+        && (!('durationMs' in data) || (data.durationMs is number && data.durationMs >= 0 && data.durationMs <= 600000))
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAnomaly(data) {
+      return data.keys().hasAll(['ownerUid', 'assetId', 'assetCode', 'ruleTriggered', 'severity', 'provenance', 'status', 'summary', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerUid', 'assetId', 'assetCode', 'componentId', 'ruleTriggered', 'severity', 'provenance', 'observedValue', 'thresholdValue', 'status', 'summary', 'createdAt', 'updatedAt'])
+        && data.ownerUid == request.auth.uid
+        && isValidId(data.assetId)
+        && isStringBounded(data.assetCode, 1, 48)
+        && (!('componentId' in data) || isStringBounded(data.componentId, 1, 80))
+        && isStringBounded(data.ruleTriggered, 1, 160)
+        && data.severity in ['low', 'medium', 'high', 'critical']
+        && data.provenance in ['simulated', 'manual', 'hardware_payload']
+        && (!('observedValue' in data) || isStringBounded(data.observedValue, 1, 64))
+        && (!('thresholdValue' in data) || isStringBounded(data.thresholdValue, 1, 64))
+        && data.status in ['open', 'acknowledged', 'resolved']
+        && isStringBounded(data.summary, 1, 500)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDiagnosticReport(data, reportId) {
+      return data.keys().hasAll([
+          'reportId', 'ownerUid', 'equipmentId', 'diagnosticSummary',
+          'evidenceReferences', 'limitations', 'recommendedNextAction',
+          'generatedAt', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'diagnosticId', 'reportId', 'dedupeKey', 'ownerUid', 'equipmentId',
+          'equipmentName', 'equipmentCategory', 'manufacturer', 'model',
+          'faultEventId', 'faultId', 'faultCategory', 'faultSeverity', 'monitoringId',
+          'dataSource', 'isSimulated', 'observedCondition', 'diagnosticSummary',
+          'evidence', 'evidenceReferences', 'possibleCauses', 'missingInformation',
+          'diagnosticLimitations', 'limitations', 'recommendedNextAssessment',
+          'recommendedNextAction', 'escalationRequired', 'safetyEscalationRequired',
+          'escalationReason', 'technicalReferences', 'documentationStatus',
+          'documentationNotice', 'status', 'aiSynthesisStatus', 'geminiModelUsed',
+          'aiErrorNotice', 'inputReferences', 'createdByAgent', 'generatedAt', 'createdAt'
+        ])
+        && data.reportId == reportId
+        && (!('diagnosticId' in data) || data.diagnosticId == reportId)
+        && (!('dedupeKey' in data) || isStringBounded(data.dedupeKey, 1, 64))
+        && data.ownerUid == request.auth.uid
+        && isValidId(data.equipmentId)
+        && (!('equipmentName' in data) || isStringBounded(data.equipmentName, 1, 140))
+        && (!('equipmentCategory' in data) || data.equipmentCategory in ['Solar PV', 'Inverter', 'LFP Battery', 'Battery Management System'])
+        && (!('manufacturer' in data) || isStringBounded(data.manufacturer, 0, 120))
+        && (!('model' in data) || isStringBounded(data.model, 0, 120))
+        && (!('faultEventId' in data) || isValidId(data.faultEventId))
+        && (!('faultId' in data) || isStringBounded(data.faultId, 0, 128))
+        && (!('faultCategory' in data) || isStringBounded(data.faultCategory, 1, 120))
+        && (!('faultSeverity' in data) || data.faultSeverity in ['INFORMATIONAL', 'LOW', 'MEDIUM', 'HIGH', 'CRITICAL'])
+        && (!('monitoringId' in data) || isStringBounded(data.monitoringId, 1, 128))
+        && (!('dataSource' in data) || data.dataSource in ['SIMULATED', 'MANUAL_ENTRY', 'INGESTED_PAYLOAD', 'NONE'])
+        && (!('isSimulated' in data) || data.isSimulated is bool)
+        && (!('observedCondition' in data) || isStringBounded(data.observedCondition, 1, 1000))
+        && isStringBounded(data.diagnosticSummary, 1, 2000)
+        && (!('evidence' in data) || isMapListBounded(data.evidence, 14))
+        && isStringListBounded(data.evidenceReferences, 20)
+        && (!('possibleCauses' in data) || isMapListBounded(data.possibleCauses, 8))
+        && (!('missingInformation' in data) || isStringListBounded(data.missingInformation, 12))
+        && (!('diagnosticLimitations' in data) || isStringListBounded(data.diagnosticLimitations, 12))
+        && isStringListBounded(data.limitations, 20)
+        && (!('recommendedNextAssessment' in data) || isStringBounded(data.recommendedNextAssessment, 1, 1200))
+        && isStringBounded(data.recommendedNextAction, 1, 1200)
+        && (!('escalationRequired' in data) || data.escalationRequired is bool)
+        && (!('safetyEscalationRequired' in data) || data.safetyEscalationRequired is bool)
+        && (!('escalationReason' in data) || isStringBounded(data.escalationReason, 1, 600))
+        && (!('technicalReferences' in data) || isMapListBounded(data.technicalReferences, 6))
+        && (!('documentationStatus' in data) || data.documentationStatus in ['DOCUMENTED_MATCH_FOUND', 'SAMPLE_REFERENCE_ONLY', 'NO_RELEVANT_DOCUMENTATION'])
+        && (!('documentationNotice' in data) || isStringBounded(data.documentationNotice, 1, 600))
+        && (!('status' in data) || data.status in ['CONFIRMED_OBSERVATION', 'POSSIBLE_CAUSE', 'INSUFFICIENT_EVIDENCE', 'REQUIRES_TECHNICIAN_INSPECTION', 'ESCALATED'])
+        && (!('aiSynthesisStatus' in data) || data.aiSynthesisStatus in ['COMPLETED', 'SKIPPED', 'UNAVAILABLE', 'FAILED'])
+        && (!('geminiModelUsed' in data) || isStringBounded(data.geminiModelUsed, 1, 80))
+        && (!('aiErrorNotice' in data) || isStringBounded(data.aiErrorNotice, 1, 400))
+        && (!('inputReferences' in data) || isMapBounded(data.inputReferences, 8))
+        && (!('createdByAgent' in data) || isStringBounded(data.createdByAgent, 1, 64))
+        && isStringBounded(data.generatedAt, 8, 64)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidTroubleshootingGuide(data, guideId) {
+      return data.keys().hasAll([
+          'guideId', 'ownerUid', 'equipmentId', 'diagnosticId', 'faultEventId',
+          'assessmentGuidance', 'informationToVerify', 'qualificationRequirements',
+          'safetyWarnings', 'escalationConditions', 'status', 'createdByAgent', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'guideId', 'dedupeKey', 'ownerUid', 'equipmentId', 'equipmentName',
+          'equipmentCategory', 'diagnosticId', 'faultEventId', 'faultCategory',
+          'faultSeverity', 'assessmentGuidance', 'informationToVerify',
+          'documentationReferences', 'documentationNotice', 'qualificationRequirements',
+          'safetyWarnings', 'escalationConditions', 'escalationRequired', 'status',
+          'aiSynthesisStatus', 'geminiModelUsed', 'aiErrorNotice', 'inputReferences',
+          'createdByAgent', 'createdAt'
+        ])
+        && data.guideId == guideId
+        && (!('dedupeKey' in data) || isStringBounded(data.dedupeKey, 1, 64))
+        && data.ownerUid == request.auth.uid
+        && isValidId(data.equipmentId)
+        && (!('equipmentName' in data) || isStringBounded(data.equipmentName, 1, 140))
+        && (!('equipmentCategory' in data) || data.equipmentCategory in ['Solar PV', 'Inverter', 'LFP Battery', 'Battery Management System'])
+        && isValidId(data.diagnosticId)
+        && isValidId(data.faultEventId)
+        && (!('faultCategory' in data) || isStringBounded(data.faultCategory, 1, 120))
+        && (!('faultSeverity' in data) || data.faultSeverity in ['INFORMATIONAL', 'LOW', 'MEDIUM', 'HIGH', 'CRITICAL'])
+        && isMapBounded(data.assessmentGuidance, 6)
+        && isStringListBounded(data.informationToVerify, 10)
+        && (!('documentationReferences' in data) || isMapListBounded(data.documentationReferences, 6))
+        && (!('documentationNotice' in data) || isStringBounded(data.documentationNotice, 1, 600))
+        && isStringListBounded(data.qualificationRequirements, 6)
+        && isStringListBounded(data.safetyWarnings, 8)
+        && isStringListBounded(data.escalationConditions, 8)
+        && (!('escalationRequired' in data) || data.escalationRequired is bool)
+        && data.status in ['READY_FOR_REVIEW', 'INSUFFICIENT_EVIDENCE', 'REQUIRES_TECHNICIAN_INSPECTION', 'ESCALATED']
+        && (!('aiSynthesisStatus' in data) || data.aiSynthesisStatus in ['COMPLETED', 'SKIPPED', 'UNAVAILABLE', 'FAILED'])
+        && (!('geminiModelUsed' in data) || isStringBounded(data.geminiModelUsed, 1, 80))
+        && (!('aiErrorNotice' in data) || isStringBounded(data.aiErrorNotice, 1, 400))
+        && (!('inputReferences' in data) || isMapBounded(data.inputReferences, 6))
+        && isStringBounded(data.createdByAgent, 1, 64)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidFaultDiagnosis(data) {
+      return data.keys().hasAll(['ownerUid', 'assetId', 'assetName', 'inputModalities', 'observableEvidence', 'safeNextActions', 'safetyEscalationRequired', 'createdAt'])
+        && data.keys().hasOnly(['ownerUid', 'assetId', 'assetName', 'inputModalities', 'rawLogExcerpt', 'audioTranscript', 'observableEvidence', 'possibleExplanations', 'missingInformation', 'safeNextActions', 'kbReferences', 'safetyEscalationRequired', 'createdAt'])
+        && data.ownerUid == request.auth.uid
+        && isValidId(data.assetId)
+        && isStringBounded(data.assetName, 1, 140)
+        && isStringListBounded(data.inputModalities, 6)
+        && (!('rawLogExcerpt' in data) || isStringBounded(data.rawLogExcerpt, 0, 1200))
+        && (!('audioTranscript' in data) || isStringBounded(data.audioTranscript, 0, 1200))
+        && isStringListBounded(data.observableEvidence, 12)
+        && (!('possibleExplanations' in data) || isStringListBounded(data.possibleExplanations, 12))
+        && (!('missingInformation' in data) || isStringListBounded(data.missingInformation, 12))
+        && isStringListBounded(data.safeNextActions, 12)
+        && (!('kbReferences' in data) || isStringListBounded(data.kbReferences, 12))
+        && data.safetyEscalationRequired is bool
+        && data.createdAt is timestamp;
+    }
+
+    function isValidMaintenanceRecommendation(data, recommendationId) {
+      return data.keys().hasAll([
+          'recommendationId', 'ownerUid', 'equipmentId', 'recommendation',
+          'priority', 'evidenceReferences', 'approvalStatus', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'recommendationId', 'dedupeKey', 'ownerUid', 'equipmentId', 'equipmentName',
+          'equipmentCategory', 'manufacturer', 'model', 'faultId', 'category',
+          'priority', 'priorityLevel', 'reason', 'recommendation', 'evidence',
+          'evidenceReferences', 'relatedFaultEvents', 'relatedDiagnostics',
+          'relatedTroubleshootingGuides', 'suggestedAction', 'recommendedAssessment',
+          'qualificationRequirements', 'documentationReferences', 'documentationNotice',
+          'safetyWarnings', 'escalationRequired', 'requiresHumanReview',
+          'uncertaintyWarnings', 'isRecurringIssue', 'recurringFaultCount',
+          'suggestedReviewDate', 'scheduleBasis', 'status', 'approvalStatus',
+          'aiSynthesisStatus', 'geminiModelUsed', 'aiErrorNotice',
+          'distinctionNotice', 'createdByAgent', 'createdAt', 'updatedAt'
+        ])
+        && data.recommendationId == recommendationId
+        && (!('dedupeKey' in data) || isStringBounded(data.dedupeKey, 1, 64))
+        && data.ownerUid == request.auth.uid
+        && isValidId(data.equipmentId)
+        && (!('equipmentName' in data) || isStringBounded(data.equipmentName, 1, 140))
+        && (!('equipmentCategory' in data) || data.equipmentCategory in ['Solar PV', 'Inverter', 'LFP Battery', 'Battery Management System'])
+        && (!('manufacturer' in data) || isStringBounded(data.manufacturer, 0, 120))
+        && (!('model' in data) || isStringBounded(data.model, 0, 120))
+        && (!('faultId' in data) || isStringBounded(data.faultId, 0, 128))
+        && (!('category' in data) || data.category in [
+          'PREVENTIVE_MAINTENANCE', 'CONDITION_BASED_MAINTENANCE', 'TECHNICIAN_INSPECTION',
+          'SAFETY_ESCALATION', 'DOCUMENTATION_REVIEW', 'RECURRING_FAULT_REVIEW'
+        ])
+        && data.priority in ['low', 'medium', 'high', 'critical']
+        && (!('priorityLevel' in data) || data.priorityLevel in ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'])
+        && (!('reason' in data) || isStringBounded(data.reason, 1, 1500))
+        && isStringBounded(data.recommendation, 1, 1500)
+        && (!('evidence' in data) || isMapListBounded(data.evidence, 12))
+        && isStringListBounded(data.evidenceReferences, 20)
+        && (!('relatedFaultEvents' in data) || isStringListBounded(data.relatedFaultEvents, 10))
+        && (!('relatedDiagnostics' in data) || isStringListBounded(data.relatedDiagnostics, 6))
+        && (!('relatedTroubleshootingGuides' in data) || isStringListBounded(data.relatedTroubleshootingGuides, 6))
+        && (!('suggestedAction' in data) || isStringBounded(data.suggestedAction, 1, 1000))
+        && (!('recommendedAssessment' in data) || isStringBounded(data.recommendedAssessment, 1, 1500))
+        && (!('qualificationRequirements' in data) || isStringListBounded(data.qualificationRequirements, 6))
+        && (!('documentationReferences' in data) || isMapListBounded(data.documentationReferences, 6))
+        && (!('documentationNotice' in data) || isStringBounded(data.documentationNotice, 0, 600))
+        && (!('safetyWarnings' in data) || isStringListBounded(data.safetyWarnings, 8))
+        && (!('escalationRequired' in data) || data.escalationRequired is bool)
+        && (!('requiresHumanReview' in data) || data.requiresHumanReview is bool)
+        && (!('uncertaintyWarnings' in data) || isStringListBounded(data.uncertaintyWarnings, 8))
+        && (!('isRecurringIssue' in data) || data.isRecurringIssue is bool)
+        && (!('recurringFaultCount' in data) || (data.recurringFaultCount is number && data.recurringFaultCount >= 0 && data.recurringFaultCount <= 100000))
+        && (!('suggestedReviewDate' in data) || isStringBounded(data.suggestedReviewDate, 4, 40))
+        && (!('scheduleBasis' in data) || isStringBounded(data.scheduleBasis, 0, 600))
+        && (!('status' in data) || data.status in ['PENDING_REVIEW', 'SCHEDULED', 'IN_PROGRESS', 'COMPLETED', 'DISMISSED'])
+        && data.approvalStatus in ['pending', 'approved', 'rejected']
+        && (!('aiSynthesisStatus' in data) || data.aiSynthesisStatus in ['COMPLETED', 'SKIPPED', 'UNAVAILABLE', 'FAILED'])
+        && (!('geminiModelUsed' in data) || isStringBounded(data.geminiModelUsed, 1, 80))
+        && (!('aiErrorNotice' in data) || isStringBounded(data.aiErrorNotice, 1, 400))
+        && (!('distinctionNotice' in data) || isStringBounded(data.distinctionNotice, 1, 400))
+        && (!('createdByAgent' in data) || isStringBounded(data.createdByAgent, 1, 64))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWorkOrder(data) {
+      return data.keys().hasAll(['ownerUid', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'workOrderId', 'ownerUid', 'orderCode', 'assetId', 'equipmentId', 'assetName',
+          'equipmentName', 'recommendationId', 'faultEventId', 'diagnosticId',
+          'troubleshootingGuideId', 'assignedTechnician', 'assignedTechnicianId',
+          'assignedTechnicianName', 'title', 'description', 'taskDescription',
+          'evidenceSummary', 'priority', 'priorityLevel', 'requiredQualifications',
+          'requiredDocumentation', 'safetyWarnings', 'status', 'workStatus',
+          'approvalStatus', 'workApprovalStatus', 'createdBy', 'approvedBy',
+          'approvedByName', 'approvedAt', 'rejectionReason', 'completionNotes',
+          'completedBy', 'completedAt', 'source', 'assignedRole',
+          'linkedAnomalyId', 'linkedDiagnosisId', 'checklistItems',
+          'dueDate', 'proposedDate', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerUid == request.auth.uid
+        && (!('workOrderId' in data) || isValidId(data.workOrderId))
+        && (!('orderCode' in data) || isStringBounded(data.orderCode, 1, 40))
+        && (!('assetId' in data) || isValidId(data.assetId))
+        && (!('equipmentId' in data) || isValidId(data.equipmentId))
+        && (('assetId' in data) || ('equipmentId' in data))
+        && (!('assetName' in data) || isStringBounded(data.assetName, 1, 140))
+        && (!('equipmentName' in data) || isStringBounded(data.equipmentName, 1, 140))
+        && (!('recommendationId' in data) || isStringBounded(data.recommendationId, 0, 128))
+        && (!('faultEventId' in data) || isStringBounded(data.faultEventId, 0, 128))
+        && (!('diagnosticId' in data) || isStringBounded(data.diagnosticId, 0, 128))
+        && (!('troubleshootingGuideId' in data) || isStringBounded(data.troubleshootingGuideId, 0, 128))
+        && (!('assignedTechnician' in data) || isStringBounded(data.assignedTechnician, 0, 128))
+        && (!('assignedTechnicianId' in data) || isStringBounded(data.assignedTechnicianId, 1, 128))
+        && (!('assignedTechnicianName' in data) || isStringBounded(data.assignedTechnicianName, 1, 120))
+        && (!('title' in data) || isStringBounded(data.title, 1, 180))
+        && (!('description' in data) || isStringBounded(data.description, 1, 1500))
+        && (!('taskDescription' in data) || isStringBounded(data.taskDescription, 1, 1500))
+        && (!('evidenceSummary' in data) || isStringBounded(data.evidenceSummary, 0, 1500))
+        && (!('priority' in data) || data.priority in ['low', 'medium', 'high', 'critical'])
+        && (!('priorityLevel' in data) || data.priorityLevel in ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'])
+        && (!('requiredQualifications' in data) || isStringListBounded(data.requiredQualifications, 8))
+        && (!('requiredDocumentation' in data) || isStringListBounded(data.requiredDocumentation, 8))
+        && (!('safetyWarnings' in data) || isStringListBounded(data.safetyWarnings, 10))
+        && (!('status' in data) || data.status in ['open', 'in_progress', 'pending_verification', 'completed'])
+        && (!('workStatus' in data) || data.workStatus in [
+          'DRAFT', 'PENDING_APPROVAL', 'APPROVED', 'ASSIGNED',
+          'IN_PROGRESS', 'COMPLETED', 'REJECTED', 'CANCELLED', 'ON_HOLD'
+        ])
+        && (!('approvalStatus' in data) || data.approvalStatus in ['pending', 'approved', 'rejected'])
+        && (!('workApprovalStatus' in data) || data.workApprovalStatus in ['PENDING_APPROVAL', 'APPROVED', 'REJECTED'])
+        && (!('createdBy' in data) || isStringBounded(data.createdBy, 1, 128))
+        && (!('approvedBy' in data) || isStringBounded(data.approvedBy, 1, 128))
+        && (!('approvedByName' in data) || isStringBounded(data.approvedByName, 1, 120))
+        && (!('approvedAt' in data) || data.approvedAt is timestamp)
+        && (!('rejectionReason' in data) || isStringBounded(data.rejectionReason, 1, 600))
+        && (!('completionNotes' in data) || isStringBounded(data.completionNotes, 1, 1500))
+        && (!('completedBy' in data) || isStringBounded(data.completedBy, 1, 128))
+        && (!('completedAt' in data) || isStringBounded(data.completedAt, 8, 64))
+        && (!('source' in data) || data.source in ['manual', 'agent_proposal', 'multimodal_diagnosis', 'anomaly'])
+        && (!('assignedRole' in data) || data.assignedRole in ['technician', 'manager'])
+        && (!('linkedAnomalyId' in data) || isStringBounded(data.linkedAnomalyId, 0, 128))
+        && (!('linkedDiagnosisId' in data) || isStringBounded(data.linkedDiagnosisId, 0, 128))
+        && (!('checklistItems' in data) || (data.checklistItems is list && data.checklistItems.size() <= 20))
+        && (!('dueDate' in data) || isStringBounded(data.dueDate, 0, 40))
+        && (!('proposedDate' in data) || isStringBounded(data.proposedDate, 0, 40))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTechnicalDocument(data, documentId) {
+      return data.keys().hasAll([
+          'documentId', 'ownerUid', 'equipmentType', 'documentName',
+          'storageReference', 'documentStatus', 'uploadedAt', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'documentId', 'ownerUid', 'equipmentType', 'documentName',
+          'title', 'manufacturer', 'equipmentModel', 'documentType', 'category',
+          'version', 'contentHash', 'extractionQuality', 'extractionWarning',
+          'pageCount', 'chunkCount', 'embeddedCount', 'mimeType', 'fileSizeBytes',
+          'uploadedBy', 'storageReference', 'documentStatus', 'uploadedAt',
+          'updatedAt', 'createdAt'
+        ])
+        && data.documentId == documentId
+        && data.ownerUid == request.auth.uid
+        && data.equipmentType in ['Solar PV', 'Inverter', 'LFP Battery', 'Battery Management System', 'General']
+        && isStringBounded(data.documentName, 1, 180)
+        && (!('title' in data) || isStringBounded(data.title, 1, 180))
+        && (!('manufacturer' in data) || isStringBounded(data.manufacturer, 0, 120))
+        && (!('equipmentModel' in data) || isStringBounded(data.equipmentModel, 0, 120))
+        && (!('documentType' in data) || data.documentType in [
+          'oem_manual', 'service_bulletin', 'datasheet', 'error_code_table',
+          'troubleshooting_guide', 'safety_standard', 'maintenance_checklist', 'other'
+        ])
+        && (!('category' in data) || data.category in ['solar_inverter', 'bms_service', 'safety_reference', 'custom'])
+        && (!('version' in data) || isStringBounded(data.version, 1, 48))
+        && (!('contentHash' in data) || isStringBounded(data.contentHash, 16, 64))
+        && (!('extractionQuality' in data) || data.extractionQuality in ['HIGH', 'MODERATE', 'LOW_TEXT_WARNING', 'FAILED'])
+        && (!('extractionWarning' in data) || isStringBounded(data.extractionWarning, 0, 500))
+        && (!('pageCount' in data) || (data.pageCount is number && data.pageCount >= 1 && data.pageCount <= 5000))
+        && (!('chunkCount' in data) || (data.chunkCount is number && data.chunkCount >= 0 && data.chunkCount <= 2000))
+        && (!('embeddedCount' in data) || (data.embeddedCount is number && data.embeddedCount >= 0 && data.embeddedCount <= 2000))
+        && (!('mimeType' in data) || isStringBounded(data.mimeType, 3, 120))
+        && (!('fileSizeBytes' in data) || (data.fileSizeBytes is number && data.fileSizeBytes >= 0 && data.fileSizeBytes <= 20000000))
+        && (!('uploadedBy' in data) || isStringBounded(data.uploadedBy, 1, 128))
+        && isStringBounded(data.storageReference, 1, 512)
+        && data.documentStatus in ['uploaded', 'indexed', 'failed', 'archived']
+        && isStringBounded(data.uploadedAt, 8, 64)
+        && (!('updatedAt' in data) || data.updatedAt is timestamp)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidDocumentChunk(data, chunkId) {
+      return data.keys().hasAll([
+          'chunkId', 'documentId', 'ownerUid', 'title',
+          'pageNumber', 'sectionHeading', 'chunkIndex', 'content', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'chunkId', 'documentId', 'ownerUid', 'title', 'manufacturer',
+          'equipmentModel', 'equipmentType', 'documentType', 'category',
+          'version', 'pageNumber', 'sectionHeading', 'chunkIndex',
+          'content', 'contentHash', 'uploadedBy', 'createdAt'
+        ])
+        && data.chunkId == chunkId
+        && isValidId(data.documentId)
+        && data.ownerUid == request.auth.uid
+        && isStringBounded(data.title, 1, 180)
+        && (!('manufacturer' in data) || isStringBounded(data.manufacturer, 0, 120))
+        && (!('equipmentModel' in data) || isStringBounded(data.equipmentModel, 0, 120))
+        && (!('equipmentType' in data) || data.equipmentType in ['Solar PV', 'Inverter', 'LFP Battery', 'Battery Management System', 'General'])
+        && (!('documentType' in data) || data.documentType in [
+          'oem_manual', 'service_bulletin', 'datasheet', 'error_code_table',
+          'troubleshooting_guide', 'safety_standard', 'maintenance_checklist', 'other'
+        ])
+        && (!('category' in data) || data.category in ['solar_inverter', 'bms_service', 'safety_reference', 'custom'])
+        && (!('version' in data) || isStringBounded(data.version, 1, 48))
+        && data.pageNumber is number && data.pageNumber >= 1 && data.pageNumber <= 5000
+        && isStringBounded(data.sectionHeading, 1, 180)
+        && data.chunkIndex is number && data.chunkIndex >= 0 && data.chunkIndex <= 5000
+        && isStringBounded(data.content, 1, 2400)
+        && (!('contentHash' in data) || isStringBounded(data.contentHash, 16, 64))
+        && (!('uploadedBy' in data) || isStringBounded(data.uploadedBy, 1, 128))
+        && data.createdAt is timestamp;
+    }
+
+    function isValidMultimodalAnalysis(data, analysisId) {
+      return data.keys().hasAll([
+          'analysisId', 'ownerUid', 'imageReference', 'imageQualityAdequacy',
+          'observedVisibleFeatures', 'evidenceLimitations', 'recommendedNextAssessment',
+          'escalationRequirement', 'timestamp', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'analysisId', 'ownerUid', 'equipmentId', 'equipmentName', 'imageCategory',
+          'imageReference', 'imageQualityAdequacy', 'observedVisibleFeatures',
+          'possibleAbnormalities', 'readableTextOrErrorCodes', 'relevantEquipmentContext',
+          'evidenceLimitations', 'recommendedNextAssessment', 'escalationRequirement',
+          'aiSynthesisStatus', 'geminiModelUsed', 'aiErrorNotice', 'timestamp', 'createdAt'
+        ])
+        && data.analysisId == analysisId
+        && data.ownerUid == request.auth.uid
+        && (!('equipmentId' in data) || isStringBounded(data.equipmentId, 0, 128))
+        && (!('equipmentName' in data) || isStringBounded(data.equipmentName, 0, 140))
+        && (!('imageCategory' in data) || data.imageCategory in [
+          'solar_panel', 'inverter_display', 'equipment_label', 'bms_screen',
+          'warning_indicator', 'maintenance_photo', 'other'
+        ])
+        && isMapBounded(data.imageReference, 8)
+        && data.imageQualityAdequacy in ['ADEQUATE', 'LOW_CLARITY', 'UNREADABLE']
+        && isStringListBounded(data.observedVisibleFeatures, 12)
+        && (!('possibleAbnormalities' in data) || isStringListBounded(data.possibleAbnormalities, 12))
+        && (!('readableTextOrErrorCodes' in data) || isStringListBounded(data.readableTextOrErrorCodes, 16))
+        && (!('relevantEquipmentContext' in data) || isMapBounded(data.relevantEquipmentContext, 10))
+        && isStringListBounded(data.evidenceLimitations, 12)
+        && isStringListBounded(data.recommendedNextAssessment, 12)
+        && isMapBounded(data.escalationRequirement, 6)
+        && (!('aiSynthesisStatus' in data) || data.aiSynthesisStatus in ['COMPLETED', 'UNAVAILABLE', 'FAILED'])
+        && (!('geminiModelUsed' in data) || isStringBounded(data.geminiModelUsed, 1, 80))
+        && (!('aiErrorNotice' in data) || isStringBounded(data.aiErrorNotice, 1, 400))
+        && isStringBounded(data.timestamp, 8, 64)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidErrorLogAnalysis(data, analysisId) {
+      return data.keys().hasAll([
+          'analysisId', 'ownerUid', 'parsedLogSummary', 'identifiedErrorCodes',
+          'supportingEvidence', 'missingInformation', 'diagnosticLimitations',
+          'timestamp', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'analysisId', 'ownerUid', 'equipmentId', 'equipmentName', 'manufacturer', 'model',
+          'parsedLogSummary', 'identifiedErrorCodes', 'supportingEvidence',
+          'possibleExplanations', 'missingInformation', 'diagnosticLimitations',
+          'relevantTechnicalReferences', 'escalationRequirement',
+          'aiSynthesisStatus', 'geminiModelUsed', 'aiErrorNotice', 'timestamp', 'createdAt'
+        ])
+        && data.analysisId == analysisId
+        && data.ownerUid == request.auth.uid
+        && (!('equipmentId' in data) || isStringBounded(data.equipmentId, 0, 128))
+        && (!('equipmentName' in data) || isStringBounded(data.equipmentName, 0, 140))
+        && (!('manufacturer' in data) || isStringBounded(data.manufacturer, 0, 120))
+        && (!('model' in data) || isStringBounded(data.model, 0, 120))
+        && isMapBounded(data.parsedLogSummary, 10)
+        && isMapListBounded(data.identifiedErrorCodes, 16)
+        && isStringListBounded(data.supportingEvidence, 16)
+        && (!('possibleExplanations' in data) || isStringListBounded(data.possibleExplanations, 12))
+        && isStringListBounded(data.missingInformation, 12)
+        && isStringListBounded(data.diagnosticLimitations, 12)
+        && (!('relevantTechnicalReferences' in data) || isMapListBounded(data.relevantTechnicalReferences, 8))
+        && (!('escalationRequirement' in data) || isMapBounded(data.escalationRequirement, 6))
+        && (!('aiSynthesisStatus' in data) || data.aiSynthesisStatus in ['COMPLETED', 'SKIPPED', 'UNAVAILABLE', 'FAILED'])
+        && (!('geminiModelUsed' in data) || isStringBounded(data.geminiModelUsed, 1, 80))
+        && (!('aiErrorNotice' in data) || isStringBounded(data.aiErrorNotice, 1, 400))
+        && isStringBounded(data.timestamp, 8, 64)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidKnowledgeQuery(data, queryId) {
+      return data.keys().hasAll([
+          'queryId', 'ownerUid', 'queryText', 'answer', 'documentedInformation',
+          'aiInterpretation', 'insufficientEvidence', 'evidenceQuality', 'abstained',
+          'timestamp', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'queryId', 'ownerUid', 'equipmentId', 'manufacturer', 'equipmentModel',
+          'selectedDocumentIds', 'queryText', 'answer', 'documentedInformation',
+          'aiInterpretation', 'insufficientEvidence', 'citations', 'evidenceQuality',
+          'missingDocumentWarning', 'abstained', 'modelUsed', 'aiSynthesisStatus',
+          'timestamp', 'createdAt'
+        ])
+        && data.queryId == queryId
+        && data.ownerUid == request.auth.uid
+        && (!('equipmentId' in data) || isStringBounded(data.equipmentId, 0, 128))
+        && (!('manufacturer' in data) || isStringBounded(data.manufacturer, 0, 120))
+        && (!('equipmentModel' in data) || isStringBounded(data.equipmentModel, 0, 120))
+        && (!('selectedDocumentIds' in data) || isStringListBounded(data.selectedDocumentIds, 20))
+        && isStringBounded(data.queryText, 1, 1200)
+        && isStringBounded(data.answer, 1, 3000)
+        && isStringListBounded(data.documentedInformation, 14)
+        && isStringListBounded(data.aiInterpretation, 14)
+        && isStringListBounded(data.insufficientEvidence, 14)
+        && (!('citations' in data) || isMapListBounded(data.citations, 12))
+        && data.evidenceQuality in ['HIGH', 'MODERATE', 'LOW', 'INSUFFICIENT']
+        && (!('missingDocumentWarning' in data) || isStringBounded(data.missingDocumentWarning, 0, 600))
+        && data.abstained is bool
+        && (!('modelUsed' in data) || isStringBounded(data.modelUsed, 1, 80))
+        && (!('aiSynthesisStatus' in data) || data.aiSynthesisStatus in ['COMPLETED', 'ABSTAINED', 'UNAVAILABLE', 'FAILED'])
+        && isStringBounded(data.timestamp, 8, 64)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidKnowledgeDocument(data) {
+      return data.keys().hasAll(['ownerUid', 'title', 'category', 'sourceType', 'chunkCount', 'createdAt'])
+        && data.keys().hasOnly(['ownerUid', 'title', 'category', 'sourceType', 'chunkCount', 'createdAt'])
+        && data.ownerUid == request.auth.uid
+        && isStringBounded(data.title, 1, 180)
+        && data.category in ['solar_inverter', 'bms_service', 'safety_reference', 'custom']
+        && data.sourceType in ['sample_demo', 'uploaded']
+        && data.chunkCount is number && data.chunkCount >= 0 && data.chunkCount <= 500
+        && data.createdAt is timestamp;
+    }
+
+    function isValidKnowledgeChunk(data) {
+      return data.keys().hasAll(['ownerUid', 'chunkIndex', 'sectionTitle', 'content', 'createdAt'])
+        && data.keys().hasOnly(['ownerUid', 'chunkIndex', 'sectionTitle', 'content', 'createdAt'])
+        && data.ownerUid == request.auth.uid
+        && data.chunkIndex is number && data.chunkIndex >= 0
+        && isStringBounded(data.sectionTitle, 1, 180)
+        && isStringBounded(data.content, 1, 2400)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidMaintenanceHistory(data, historyId) {
+      return data.keys().hasAll([
+          'historyId', 'ownerUid', 'equipmentId', 'workOrderId',
+          'maintenanceDescription', 'completedBy', 'completionStatus', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'historyId', 'ownerUid', 'equipmentId', 'equipmentName', 'workOrderId',
+          'technicianId', 'completedBy', 'maintenanceType', 'workSummary',
+          'maintenanceDescription', 'completionNotes', 'completedAt',
+          'completionStatus', 'supportingDocuments', 'relatedFaultEvents', 'createdAt'
+        ])
+        && data.historyId == historyId
+        && data.ownerUid == request.auth.uid
+        && isValidId(data.equipmentId)
+        && (!('equipmentName' in data) || isStringBounded(data.equipmentName, 1, 140))
+        && isValidId(data.workOrderId)
+        && (!('technicianId' in data) || isStringBounded(data.technicianId, 1, 128))
+        && isStringBounded(data.completedBy, 1, 128)
+        && (!('maintenanceType' in data) || isStringBounded(data.maintenanceType, 1, 80))
+        && (!('workSummary' in data) || isStringBounded(data.workSummary, 1, 1500))
+        && isStringBounded(data.maintenanceDescription, 1, 1500)
+        && (!('completionNotes' in data) || isStringBounded(data.completionNotes, 1, 1500))
+        && (!('completedAt' in data) || isStringBounded(data.completedAt, 8, 64))
+        && data.completionStatus in ['completed', 'verified', 'escalated', 'cancelled']
+        && (!('supportingDocuments' in data) || isStringListBounded(data.supportingDocuments, 10))
+        && (!('relatedFaultEvents' in data) || isStringListBounded(data.relatedFaultEvents, 10))
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAuditLog(data, auditId) {
+      return data.keys().hasAll([
+          'auditId', 'ownerUid', 'userId', 'userRole', 'action',
+          'resourceType', 'resourceId', 'previousStatus', 'newStatus',
+          'timestamp', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'auditId', 'ownerUid', 'userId', 'userRole', 'action',
+          'resourceType', 'resourceId', 'previousStatus', 'newStatus',
+          'notes', 'timestamp', 'createdAt'
+        ])
+        && data.auditId == auditId
+        && (data.ownerUid == request.auth.uid || isAdmin())
+        && data.userId == request.auth.uid
+        && (
+          data.userRole == 'technician'
+          || (data.userRole == 'manager' && isManager())
+          || (data.userRole == 'admin' && isAdmin())
+        )
+        && isStringBounded(data.action, 2, 80)
+        && data.resourceType in ['WORK_ORDER', 'MAINTENANCE_RECOMMENDATION', 'MAINTENANCE_HISTORY']
+        && isValidId(data.resourceId)
+        && isStringBounded(data.previousStatus, 1, 64)
+        && isStringBounded(data.newStatus, 1, 64)
+        && (!('notes' in data) || isStringBounded(data.notes, 0, 500))
+        && isStringBounded(data.timestamp, 8, 64)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidMaintenanceReport(data) {
+      return data.keys().hasAll(['ownerUid', 'reportCode', 'reportType', 'title', 'executiveSummary', 'findingsMarkdown', 'createdAt'])
+        && data.keys().hasOnly(['ownerUid', 'reportCode', 'reportType', 'title', 'executiveSummary', 'findingsMarkdown', 'recordCountsSummary', 'createdAt'])
+        && data.ownerUid == request.auth.uid
+        && isStringBounded(data.reportCode, 1, 40)
+        && data.reportType in ['incident_summary', 'fleet_health', 'maintenance_audit']
+        && isStringBounded(data.title, 1, 180)
+        && isStringBounded(data.executiveSummary, 1, 2000)
+        && isStringBounded(data.findingsMarkdown, 1, 12000)
+        && (!('recordCountsSummary' in data) || isStringBounded(data.recordCountsSummary, 0, 300))
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAgentSession(data) {
+      return data.keys().hasAll(['ownerUid', 'title', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerUid', 'assetId', 'title', 'createdAt', 'updatedAt'])
+        && data.ownerUid == request.auth.uid
+        && (!('assetId' in data) || isStringBounded(data.assetId, 0, 128))
+        && isStringBounded(data.title, 1, 180)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAgentMessage(data) {
+      return data.keys().hasAll(['ownerUid', 'role', 'content', 'createdAt'])
+        && data.keys().hasOnly(['ownerUid', 'role', 'content', 'agentRolesUsed', 'createdAt'])
+        && data.ownerUid == request.auth.uid
+        && data.role in ['user', 'assistant']
+        && isStringBounded(data.content, 1, 6000)
+        && (!('agentRolesUsed' in data) || isStringListBounded(data.agentRolesUsed, 8))
+        && data.createdAt is timestamp;
+    }
+
+    function isValidEquipmentHealthAssessment(data, assessmentId) {
+      return data.keys().hasAll([
+          'assessmentId', 'ownerUid', 'equipmentId', 'equipmentType',
+          'overallCondition', 'maintenanceReviewRequired', 'assessedAt', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'assessmentId', 'ownerUid', 'equipmentId', 'equipmentName', 'equipmentType',
+          'overallCondition', 'healthIndex', 'dataCompleteness', 'telemetryFreshness',
+          'dataSourceSummary', 'supportingMeasurements', 'historicalTrends',
+          'recentFaultSummary', 'missingInformation', 'limitations',
+          'maintenanceReviewRequired', 'recommendedReviewReason', 'assessedAt', 'createdAt'
+        ])
+        && data.assessmentId == assessmentId
+        && data.ownerUid == request.auth.uid
+        && isValidId(data.equipmentId)
+        && (!('equipmentName' in data) || isStringBounded(data.equipmentName, 1, 140))
+        && data.equipmentType in ['Solar PV', 'Inverter', 'LFP Battery', 'Battery Management System']
+        && data.overallCondition in [
+          'NORMAL', 'ATTENTION_REQUIRED', 'FAULT_DETECTED',
+          'CRITICAL_ESCALATION', 'DATA_UNAVAILABLE', 'INSUFFICIENT_CONFIGURATION'
+        ]
+        && (!('healthIndex' in data) || isMapBounded(data.healthIndex, 10))
+        && (!('dataCompleteness' in data) || isMapBounded(data.dataCompleteness, 10))
+        && (!('telemetryFreshness' in data) || isMapBounded(data.telemetryFreshness, 10))
+        && (!('dataSourceSummary' in data) || isMapBounded(data.dataSourceSummary, 10))
+        && (!('supportingMeasurements' in data) || isMapListBounded(data.supportingMeasurements, 14))
+        && (!('historicalTrends' in data) || isMapListBounded(data.historicalTrends, 14))
+        && (!('recentFaultSummary' in data) || isMapBounded(data.recentFaultSummary, 10))
+        && (!('missingInformation' in data) || isStringListBounded(data.missingInformation, 12))
+        && (!('limitations' in data) || isStringListBounded(data.limitations, 12))
+        && data.maintenanceReviewRequired is bool
+        && (!('recommendedReviewReason' in data) || isStringBounded(data.recommendedReviewReason, 0, 600))
+        && isStringBounded(data.assessedAt, 8, 64)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidPredictiveInsight(data, insightId) {
+      return data.keys().hasAll([
+          'insightId', 'ownerUid', 'equipmentId', 'equipmentType',
+          'outcome', 'summary', 'maintenanceActionNeeded', 'safetyEscalationRequired',
+          'generatedAt', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'insightId', 'ownerUid', 'equipmentId', 'equipmentName', 'equipmentType',
+          'outcome', 'summary', 'reasoning', 'supportingEvidence', 'limitations',
+          'uncertaintyWarnings', 'missingData', 'dataSourceSummary',
+          'maintenanceActionNeeded', 'safetyEscalationRequired',
+          'aiExplanationStatus', 'aiExplanationText', 'geminiModelUsed',
+          'generatedAt', 'createdAt'
+        ])
+        && data.insightId == insightId
+        && data.ownerUid == request.auth.uid
+        && isValidId(data.equipmentId)
+        && (!('equipmentName' in data) || isStringBounded(data.equipmentName, 1, 140))
+        && data.equipmentType in ['Solar PV', 'Inverter', 'LFP Battery', 'Battery Management System']
+        && data.outcome in [
+          'CONDITION_STABLE', 'TREND_REQUIRES_REVIEW', 'RECURRING_FAULT_PATTERN',
+          'MAINTENANCE_ASSESSMENT_RECOMMENDED', 'INSUFFICIENT_DATA'
+        ]
+        && isStringBounded(data.summary, 1, 1200)
+        && (!('reasoning' in data) || isStringListBounded(data.reasoning, 10))
+        && (!('supportingEvidence' in data) || isMapListBounded(data.supportingEvidence, 12))
+        && (!('limitations' in data) || isStringListBounded(data.limitations, 12))
+        && (!('uncertaintyWarnings' in data) || isStringListBounded(data.uncertaintyWarnings, 10))
+        && (!('missingData' in data) || isStringListBounded(data.missingData, 10))
+        && (!('dataSourceSummary' in data) || isMapBounded(data.dataSourceSummary, 10))
+        && data.maintenanceActionNeeded is bool
+        && data.safetyEscalationRequired is bool
+        && (!('aiExplanationStatus' in data) || data.aiExplanationStatus in ['COMPLETED', 'SKIPPED', 'UNAVAILABLE', 'FAILED'])
+        && (!('aiExplanationText' in data) || isStringBounded(data.aiExplanationText, 0, 1200))
+        && (!('geminiModelUsed' in data) || isStringBounded(data.geminiModelUsed, 1, 80))
+        && isStringBounded(data.generatedAt, 8, 64)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidEquipmentAnalyticsSnapshot(data, snapshotId) {
+      return data.keys().hasAll([
+          'snapshotId', 'ownerUid', 'equipmentId', 'equipmentType',
+          'timeWindow', 'sampleCount', 'containsSimulatedData', 'generatedAt', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'snapshotId', 'ownerUid', 'equipmentId', 'equipmentType',
+          'timeWindow', 'fromTimestamp', 'toTimestamp', 'sampleCount',
+          'dataSourcesPresent', 'containsSimulatedData', 'metricStats',
+          'sensorQuality', 'specComparisonSummary', 'limitations',
+          'generatedAt', 'createdAt'
+        ])
+        && data.snapshotId == snapshotId
+        && data.ownerUid == request.auth.uid
+        && isValidId(data.equipmentId)
+        && data.equipmentType in ['Solar PV', 'Inverter', 'LFP Battery', 'Battery Management System']
+        && isStringBounded(data.timeWindow, 2, 64)
+        && (!('fromTimestamp' in data) || isStringBounded(data.fromTimestamp, 0, 64))
+        && (!('toTimestamp' in data) || isStringBounded(data.toTimestamp, 0, 64))
+        && data.sampleCount is number && data.sampleCount >= 0 && data.sampleCount <= 100000
+        && (!('dataSourcesPresent' in data) || isStringListBounded(data.dataSourcesPresent, 6))
+        && data.containsSimulatedData is bool
+        && (!('metricStats' in data) || isMapListBounded(data.metricStats, 14))
+        && (!('sensorQuality' in data) || isMapBounded(data.sensorQuality, 10))
+        && (!('specComparisonSummary' in data) || isMapListBounded(data.specComparisonSummary, 14))
+        && (!('limitations' in data) || isStringListBounded(data.limitations, 12))
+        && isStringBounded(data.generatedAt, 8, 64)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidOperationalReport(data, reportId) {
+      return data.keys().hasAll([
+          'reportId', 'reportCode', 'ownerUid', 'reportType', 'title',
+          'reportingPeriod', 'dataProvenance', 'containsSimulatedData',
+          'sourceRecordReferences', 'executiveSummary', 'aiSummaryStatus',
+          'generatedBy', 'generatedAt', 'fileStorageReference', 'fileSizeBytes',
+          'reportStatus', 'dataSnapshotVersion', 'reportPayload',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'reportId', 'reportCode', 'ownerUid', 'reportType', 'title',
+          'equipmentId', 'equipmentName', 'equipmentCategory', 'equipmentModel',
+          'faultId', 'workOrderId', 'reportingPeriod', 'dataProvenance',
+          'containsSimulatedData', 'sourceRecordReferences', 'sourceCounts',
+          'executiveSummary', 'aiSummaryStatus', 'aiGeneratedSummary',
+          'aiModelUsed', 'aiErrorNotice', 'limitations', 'generatedBy',
+          'generatedAt', 'fileStorageReference', 'fileSizeBytes', 'pdfSha256',
+          'reportStatus', 'failureReason', 'dataSnapshotVersion', 'reportPayload',
+          'createdAt', 'updatedAt'
+        ])
+        && data.reportId == reportId
+        && isStringBounded(data.reportCode, 2, 48)
+        && data.ownerUid == request.auth.uid
+        && data.reportType in [
+          'EQUIPMENT_HEALTH_REPORT',
+          'FAULT_INVESTIGATION_REPORT',
+          'PREVENTIVE_MAINTENANCE_REPORT',
+          'COMPLETED_WORK_ORDER_REPORT',
+          'TELEMETRY_ANALYSIS_REPORT',
+          'PERIODIC_MAINTENANCE_SUMMARY',
+          'EXECUTIVE_OPERATIONAL_REPORT'
+        ]
+        && isStringBounded(data.title, 2, 200)
+        && (!('equipmentId' in data) || data.equipmentId == '' || isValidId(data.equipmentId))
+        && (!('equipmentName' in data) || isStringBounded(data.equipmentName, 0, 160))
+        && (!('equipmentCategory' in data) || isStringBounded(data.equipmentCategory, 0, 64))
+        && (!('equipmentModel' in data) || isStringBounded(data.equipmentModel, 0, 140))
+        && (!('faultId' in data) || data.faultId == '' || isValidId(data.faultId))
+        && (!('workOrderId' in data) || data.workOrderId == '' || isValidId(data.workOrderId))
+        && isMapBounded(data.reportingPeriod, 5)
+        && data.dataProvenance in ['SIMULATED', 'MANUAL_ENTRY', 'INGESTED_PAYLOAD', 'MIXED', 'NONE']
+        && data.containsSimulatedData is bool
+        && isStringListBounded(data.sourceRecordReferences, 60)
+        && (!('sourceCounts' in data) || isMapBounded(data.sourceCounts, 12))
+        && isStringBounded(data.executiveSummary, 1, 3000)
+        && data.aiSummaryStatus in ['COMPLETED', 'SKIPPED', 'UNAVAILABLE', 'FAILED']
+        && (!('aiGeneratedSummary' in data) || isStringBounded(data.aiGeneratedSummary, 0, 3000))
+        && (!('aiModelUsed' in data) || isStringBounded(data.aiModelUsed, 0, 80))
+        && (!('aiErrorNotice' in data) || isStringBounded(data.aiErrorNotice, 0, 400))
+        && (!('limitations' in data) || isStringListBounded(data.limitations, 20))
+        && isStringBounded(data.generatedBy, 1, 128)
+        && isStringBounded(data.generatedAt, 8, 64)
+        && isStringBounded(data.fileStorageReference, 1, 260)
+        && data.fileSizeBytes is number && data.fileSizeBytes >= 0 && data.fileSizeBytes <= 52428800
+        && (!('pdfSha256' in data) || isStringBounded(data.pdfSha256, 0, 128))
+        && data.reportStatus in ['GENERATING', 'COMPLETED', 'FAILED']
+        && (!('failureReason' in data) || isStringBounded(data.failureReason, 0, 500))
+        && isStringBounded(data.dataSnapshotVersion, 8, 128)
+        && isMapBounded(data.reportPayload, 16)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // 0. Trusted Admins Lookup (Read-only for self/admin; never client-writable)
+    match /admins/{adminUid} {
+      allow get: if isVerifiedUser() && isValidId(adminUid) && (adminUid == request.auth.uid || isAdmin());
+    }
+
+    // 1. Users (PII strictly isolated; privileged role cannot be self-assigned or self-modified)
+    match /users/{userId} {
+      allow get: if isVerifiedUser() && isValidId(userId) && (userId == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser() && isValidId(userId) && userId == request.auth.uid
+        && isValidUserProfile(incoming())
+        && (!('role' in incoming()) || incoming().role == 'technician' || isAdmin())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (userId == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'displayPersona', 'activeSiteId', 'updatedAt']))
+          || (isAdmin()
+            && userId != request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly(['role', 'updatedAt']))
+        );
+    }
+
+    // 2. Sites
+    match /sites/{siteId} {
+      allow get: if isVerifiedUser() && isValidId(siteId) && (existing().ownerUid == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() && (resource.data.ownerUid == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser() && isValidId(siteId)
+        && isValidSite(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() && isValidId(siteId)
+        && isValidSite(incoming())
+        && (existing().ownerUid == request.auth.uid || isAdmin())
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'location', 'capacityKw', 'storageKwh', 'status', 'updatedAt']);
+      allow delete: if isVerifiedUser() && isValidId(siteId) && (existing().ownerUid == request.auth.uid || isAdmin());
+    }
+
+    // 3. Equipment & Legacy TelemetrySnapshots Subcollection
+    match /equipment/{equipmentId} {
+      allow get: if isVerifiedUser() && isValidId(equipmentId) && (existing().ownerUid == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() && (resource.data.ownerUid == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser() && isValidId(equipmentId)
+        && isValidEquipment(incoming(), equipmentId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() && isValidId(equipmentId)
+        && isValidEquipment(incoming(), equipmentId)
+        && (existing().ownerUid == request.auth.uid || isAdmin())
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['operationalStatus', 'healthStatus', 'statusReason', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['operationalStatus', 'healthStatus', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['name', 'healthStatus', 'provenance', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'equipmentName', 'equipmentType', 'category', 'manufacturer', 'model',
+            'installationLocation', 'nominalVoltageV', 'maxVoltageV', 'ratedPowerKw',
+            'maxCurrentA', 'operatingTempMinC', 'operatingTempMaxC',
+            'healthStatus', 'operationalStatus', 'statusReason', 'provenance', 'dataSource', 'updatedAt'
+          ])
+        );
+      allow delete: if isVerifiedUser() && isValidId(equipmentId) && (existing().ownerUid == request.auth.uid || isAdmin());
+
+      match /telemetrySnapshots/{snapshotId} {
+        allow get: if isVerifiedUser() && isValidId(equipmentId) && isValidId(snapshotId)
+          && (get(/databases/$(database)/documents/equipment/$(equipmentId)).data.ownerUid == request.auth.uid || isAdmin());
+        allow list: if isVerifiedUser() && isValidId(equipmentId)
+          && (resource.data.ownerUid == request.auth.uid || isAdmin())
+          && (get(/databases/$(database)/documents/equipment/$(equipmentId)).data.ownerUid == request.auth.uid || isAdmin());
+        allow create: if isVerifiedUser() && isValidId(equipmentId) && isValidId(snapshotId)
+          && isValidTelemetrySnapshot(incoming(), equipmentId)
+          && incoming().createdAt == request.time
+          && get(/databases/$(database)/documents/equipment/$(equipmentId)).data.ownerUid == request.auth.uid;
+        allow delete: if isVerifiedUser() && isValidId(equipmentId) && isValidId(snapshotId)
+          && (get(/databases/$(database)/documents/equipment/$(equipmentId)).data.ownerUid == request.auth.uid || isAdmin());
+      }
+    }
+
+    // 4. Telemetry Collection (Immutable Validated Readings Linked to Owned Equipment)
+    match /telemetry/{telemetryId} {
+      allow get: if isVerifiedUser() && isValidId(telemetryId) && (existing().ownerUid == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() && (resource.data.ownerUid == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser() && isValidId(telemetryId)
+        && isValidTelemetryRecord(incoming(), telemetryId)
+        && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/equipment/$(incoming().equipmentId))
+        && get(/databases/$(database)/documents/equipment/$(incoming().equipmentId)).data.ownerUid == request.auth.uid;
+      allow delete: if isVerifiedUser() && isValidId(telemetryId) && (existing().ownerUid == request.auth.uid || isAdmin());
+    }
+
+    // 5. Fault Events (Deduplicated, Action-Scoped Updates, Terminal Lock on RESOLVED/FALSE_POSITIVE)
+    match /faultEvents/{faultId} {
+      allow get: if isVerifiedUser() && isValidId(faultId) && (existing().ownerUid == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() && (resource.data.ownerUid == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser() && isValidId(faultId)
+        && isValidFaultEvent(incoming(), faultId)
+        && incoming().createdAt == request.time
+        && (!('updatedAt' in incoming()) || incoming().updatedAt == request.time)
+        && (!('eventStatus' in incoming()) || incoming().eventStatus == 'OBSERVED')
+        && exists(/databases/$(database)/documents/equipment/$(incoming().equipmentId))
+        && get(/databases/$(database)/documents/equipment/$(incoming().equipmentId)).data.ownerUid == request.auth.uid;
+      allow update: if isVerifiedUser() && isValidId(faultId)
+        && isValidFaultEvent(incoming(), faultId)
+        && (existing().ownerUid == request.auth.uid || isAdmin())
+        && (
+          (existing().status != 'resolved' && (!('eventStatus' in existing()) || (existing().eventStatus != 'RESOLVED' && existing().eventStatus != 'FALSE_POSITIVE')))
+          || isAdmin()
+        )
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().equipmentId == existing().equipmentId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['eventStatus', 'status', 'statusReason', 'resolutionEvidence', 'updatedAt'])
+            && (!('eventStatus' in incoming()) || incoming().eventStatus != 'RESOLVED' || ('resolutionEvidence' in incoming()))
+          )
+          || (!('eventStatus' in existing()) && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+          || incoming().diff(existing()).affectedKeys().hasOnly([
+            'monitoringId', 'lastObservedAt', 'observationCount', 'severity',
+            'observation', 'description', 'supportingEvidence', 'evidence',
+            'affectedMeasurements', 'detectionMethod', 'limitations',
+            'safetyGuidance', 'aiInterpretation', 'updatedAt'
+          ])
+        );
+      allow delete: if isVerifiedUser() && isValidId(faultId) && isAdmin();
+    }
+
+    // 5B. Monitoring Results (Immutable Point-in-Time Evaluations Linked to Owned Equipment)
+    match /monitoringResults/{monitoringId} {
+      allow get: if isVerifiedUser() && isValidId(monitoringId) && (existing().ownerUid == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() && (resource.data.ownerUid == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser() && isValidId(monitoringId)
+        && isValidMonitoringResult(incoming(), monitoringId)
+        && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/equipment/$(incoming().equipmentId))
+        && get(/databases/$(database)/documents/equipment/$(incoming().equipmentId)).data.ownerUid == request.auth.uid;
+      allow delete: if isVerifiedUser() && isValidId(monitoringId) && isAdmin();
+    }
+
+    // 5C. Agent Execution Metadata (Immutable Five-Agent Audit Trail Linked to Owned Equipment)
+    match /agentRuns/{runId} {
+      allow get: if isVerifiedUser() && isValidId(runId) && (existing().ownerUid == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() && (resource.data.ownerUid == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser() && isValidId(runId)
+        && isValidAgentRun(incoming(), runId)
+        && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/equipment/$(incoming().equipmentId))
+        && get(/databases/$(database)/documents/equipment/$(incoming().equipmentId)).data.ownerUid == request.auth.uid;
+      allow delete: if isVerifiedUser() && isValidId(runId) && isAdmin();
+    }
+
+    // 6. Anomalies (Existing Deterministic Anomalies Collection)
+    match /anomalies/{anomalyId} {
+      allow get: if isVerifiedUser() && isValidId(anomalyId) && (existing().ownerUid == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() && (resource.data.ownerUid == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser() && isValidId(anomalyId)
+        && isValidAnomaly(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() && isValidId(anomalyId)
+        && isValidAnomaly(incoming())
+        && (existing().ownerUid == request.auth.uid || isAdmin())
+        && (existing().status != 'resolved' || isAdmin())
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow delete: if isVerifiedUser() && isValidId(anomalyId) && (existing().ownerUid == request.auth.uid || isAdmin());
+    }
+
+    // 7. Diagnostic Reports (Immutable Evidence Records Linked to Owned Equipment & Fault Event)
+    match /diagnosticReports/{reportId} {
+      allow get: if isVerifiedUser() && isValidId(reportId) && (existing().ownerUid == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() && (resource.data.ownerUid == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser() && isValidId(reportId)
+        && isValidDiagnosticReport(incoming(), reportId)
+        && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/equipment/$(incoming().equipmentId))
+        && get(/databases/$(database)/documents/equipment/$(incoming().equipmentId)).data.ownerUid == request.auth.uid
+        && (!('faultEventId' in incoming())
+          || (exists(/databases/$(database)/documents/faultEvents/$(incoming().faultEventId))
+              && get(/databases/$(database)/documents/faultEvents/$(incoming().faultEventId)).data.ownerUid == request.auth.uid));
+      allow delete: if isVerifiedUser() && isValidId(reportId) && isAdmin();
+    }
+
+    // 7B. Troubleshooting Guides (Immutable Safe Guidance Linked to Owned Equipment & Diagnostic Report)
+    match /troubleshootingGuides/{guideId} {
+      allow get: if isVerifiedUser() && isValidId(guideId) && (existing().ownerUid == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() && (resource.data.ownerUid == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser() && isValidId(guideId)
+        && isValidTroubleshootingGuide(incoming(), guideId)
+        && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/equipment/$(incoming().equipmentId))
+        && get(/databases/$(database)/documents/equipment/$(incoming().equipmentId)).data.ownerUid == request.auth.uid
+        && exists(/databases/$(database)/documents/diagnosticReports/$(incoming().diagnosticId))
+        && get(/databases/$(database)/documents/diagnosticReports/$(incoming().diagnosticId)).data.ownerUid == request.auth.uid;
+      allow delete: if isVerifiedUser() && isValidId(guideId) && isAdmin();
+    }
+
+    // 8. Fault Diagnoses (Existing Multimodal Evidence Records)
+    match /faultDiagnoses/{diagnosisId} {
+      allow get: if isVerifiedUser() && isValidId(diagnosisId) && (existing().ownerUid == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() && (resource.data.ownerUid == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser() && isValidId(diagnosisId)
+        && isValidFaultDiagnosis(incoming())
+        && incoming().createdAt == request.time;
+      allow delete: if isVerifiedUser() && isValidId(diagnosisId) && (existing().ownerUid == request.auth.uid || isAdmin());
+    }
+
+    // 9. Maintenance Recommendations (Must Start Pending; Privileged Human Review Required)
+    match /maintenanceRecommendations/{recommendationId} {
+      allow get: if isVerifiedUser() && isValidId(recommendationId) && (existing().ownerUid == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() && (resource.data.ownerUid == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser() && isValidId(recommendationId)
+        && isValidMaintenanceRecommendation(incoming(), recommendationId)
+        && incoming().approvalStatus == 'pending'
+        && (!('status' in incoming()) || incoming().status == 'PENDING_REVIEW')
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/equipment/$(incoming().equipmentId))
+        && get(/databases/$(database)/documents/equipment/$(incoming().equipmentId)).data.ownerUid == request.auth.uid;
+      allow update: if isVerifiedUser() && isValidId(recommendationId)
+        && isValidMaintenanceRecommendation(incoming(), recommendationId)
+        && (existing().ownerUid == request.auth.uid || isAdmin())
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().equipmentId == existing().equipmentId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (
+            isManager()
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'approvalStatus', 'suggestedReviewDate', 'updatedAt'])
+          )
+          || (
+            (existing().approvalStatus == 'pending' || isAdmin())
+            && incoming().diff(existing()).affectedKeys().hasOnly(['approvalStatus', 'updatedAt'])
+            && (incoming().approvalStatus != 'approved' || isManager())
+          )
+        );
+      allow delete: if isVerifiedUser() && isValidId(recommendationId) && isAdmin();
+    }
+
+    // 10. Work Orders (Never Pre-Approved; Manager/Admin Approval & Assignment; Terminal State Lock)
+    match /workOrders/{workOrderId} {
+      allow get: if isVerifiedUser() && isValidId(workOrderId) && (existing().ownerUid == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() && (resource.data.ownerUid == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser() && isValidId(workOrderId)
+        && isValidWorkOrder(incoming())
+        && (!('approvalStatus' in incoming()) || incoming().approvalStatus == 'pending')
+        && (!('workApprovalStatus' in incoming()) || incoming().workApprovalStatus == 'PENDING_APPROVAL')
+        && (!('workStatus' in incoming()) || incoming().workStatus in ['DRAFT', 'PENDING_APPROVAL'])
+        && (!('status' in incoming()) || incoming().status == 'open')
+        && !('approvedBy' in incoming())
+        && !('approvedByName' in incoming())
+        && !('approvedAt' in incoming())
+        && !('completedBy' in incoming())
+        && !('completedAt' in incoming())
+        && !('completionNotes' in incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() && isValidId(workOrderId)
+        && isValidWorkOrder(incoming())
+        && (existing().ownerUid == request.auth.uid || isAdmin())
+        && (
+          (
+            existing().status != 'completed'
+            && (!('workStatus' in existing()) || !(existing().workStatus in ['COMPLETED', 'REJECTED', 'CANCELLED']))
+          )
+          || isAdmin()
+        )
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: Phase 6 Human Manager/Admin Approval or Rejection
+          (
+            isManager()
+            && (!('approvalStatus' in existing()) || existing().approvalStatus == 'pending')
+            && incoming().approvalStatus in ['approved', 'rejected']
+            && incoming().workApprovalStatus in ['APPROVED', 'REJECTED']
+            && incoming().workStatus in ['APPROVED', 'REJECTED']
+            && incoming().approvedBy == request.auth.uid
+            && incoming().approvedAt == request.time
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'approvalStatus', 'workApprovalStatus', 'workStatus',
+              'approvedBy', 'approvedByName', 'approvedAt',
+              'proposedDate', 'dueDate', 'rejectionReason', 'updatedAt'
+            ])
+          )
+          // Action 2: Phase 6 Human Manager/Admin Technician Assignment (strictly after APPROVED)
+          || (
+            isManager()
+            && existing().approvalStatus == 'approved'
+            && incoming().workStatus == 'ASSIGNED'
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'assignedTechnicianId', 'assignedTechnician', 'assignedTechnicianName',
+              'workStatus', 'assignedRole', 'proposedDate', 'dueDate', 'updatedAt'
+            ])
+          )
+          // Action 3: Phase 6 Authorized Status Update (NEVER COMPLETED directly)
+          || (
+            incoming().workStatus in ['PENDING_APPROVAL', 'IN_PROGRESS', 'ON_HOLD', 'CANCELLED']
+            && incoming().status != 'completed'
+            && (incoming().workStatus != 'CANCELLED' || isManager())
+            && ((incoming().workStatus != 'IN_PROGRESS' && incoming().workStatus != 'ON_HOLD') || existing().approvalStatus == 'approved')
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'workStatus', 'status', 'proposedDate', 'dueDate', 'updatedAt'
+            ])
+          )
+          // Action 4: Phase 6 Authorized Human Completion (strictly after APPROVED)
+          || (
+            existing().approvalStatus == 'approved'
+            && (isManager() || (('assignedTechnicianId' in existing()) && existing().assignedTechnicianId == request.auth.uid))
+            && incoming().workStatus == 'COMPLETED'
+            && incoming().status == 'completed'
+            && incoming().completedBy == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'workStatus', 'status', 'completionNotes', 'completedBy', 'completedAt', 'updatedAt'
+            ])
+          )
+          // Action 5: Legacy Phase 2 Manager/Admin Approval
+          || (
+            isManager()
+            && (!('approvalStatus' in existing()) || existing().approvalStatus == 'pending')
+            && incoming().approvalStatus in ['approved', 'rejected']
+            && incoming().approvedBy == request.auth.uid
+            && incoming().approvedAt == request.time
+            && incoming().diff(existing()).affectedKeys().hasOnly(['approvalStatus', 'approvedBy', 'approvedAt', 'updatedAt'])
+          )
+          // Action 6: Legacy Board Actions (strictly excluded for Phase 6 work orders carrying workApprovalStatus)
+          || (
+            !('workApprovalStatus' in existing())
+            && (!('approvalStatus' in existing()) || existing().approvalStatus == 'approved' || incoming().status != 'completed')
+            && (
+              incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+              || incoming().diff(existing()).affectedKeys().hasOnly(['checklistItems', 'updatedAt'])
+              || incoming().diff(existing()).affectedKeys().hasOnly(['status', 'checklistItems', 'priority', 'assignedRole', 'assignedTechnician', 'dueDate', 'updatedAt'])
+            )
+          )
+        );
+      allow delete: if isVerifiedUser() && isValidId(workOrderId) && isAdmin();
+    }
+
+    // 11. Technical Documents (Metadata + Version/Hash + Storage Reference Only)
+    match /technicalDocuments/{documentId} {
+      allow get: if isVerifiedUser() && isValidId(documentId) && (existing().ownerUid == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() && (resource.data.ownerUid == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser() && isValidId(documentId)
+        && isValidTechnicalDocument(incoming(), documentId)
+        && incoming().createdAt == request.time
+        && (!('updatedAt' in incoming()) || incoming().updatedAt == request.time);
+      allow update: if isVerifiedUser() && isValidId(documentId)
+        && isValidTechnicalDocument(incoming(), documentId)
+        && (existing().ownerUid == request.auth.uid || isAdmin())
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['documentStatus'])
+          || (
+            incoming().updatedAt == request.time
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'documentStatus', 'version', 'contentHash', 'extractionQuality',
+              'extractionWarning', 'pageCount', 'chunkCount', 'embeddedCount',
+              'manufacturer', 'equipmentModel', 'documentType', 'title',
+              'documentName', 'uploadedAt', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isVerifiedUser() && isValidId(documentId) && (existing().ownerUid == request.auth.uid || isAdmin());
+    }
+
+    // 11B. Indexed Document Chunks (Metadata-Tagged Text Chunks Linked to Owned TechnicalDocument)
+    match /documentChunks/{chunkId} {
+      allow get: if isVerifiedUser() && isValidId(chunkId) && (existing().ownerUid == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() && (resource.data.ownerUid == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser() && isValidId(chunkId)
+        && isValidDocumentChunk(incoming(), chunkId)
+        && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/technicalDocuments/$(incoming().documentId))
+        && get(/databases/$(database)/documents/technicalDocuments/$(incoming().documentId)).data.ownerUid == request.auth.uid;
+      allow delete: if isVerifiedUser() && isValidId(chunkId) && (existing().ownerUid == request.auth.uid || isAdmin());
+    }
+
+    // 11C. Multimodal Image Intelligence Analyses (Metadata Reference Only — Never Blobs)
+    match /multimodalAnalyses/{analysisId} {
+      allow get: if isVerifiedUser() && isValidId(analysisId) && (existing().ownerUid == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() && (resource.data.ownerUid == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser() && isValidId(analysisId)
+        && isValidMultimodalAnalysis(incoming(), analysisId)
+        && incoming().createdAt == request.time;
+      allow delete: if isVerifiedUser() && isValidId(analysisId) && (existing().ownerUid == request.auth.uid || isAdmin());
+    }
+
+    // 11D. Structured Error Log Analyses
+    match /errorLogAnalyses/{analysisId} {
+      allow get: if isVerifiedUser() && isValidId(analysisId) && (existing().ownerUid == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() && (resource.data.ownerUid == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser() && isValidId(analysisId)
+        && isValidErrorLogAnalysis(incoming(), analysisId)
+        && incoming().createdAt == request.time;
+      allow delete: if isVerifiedUser() && isValidId(analysisId) && (existing().ownerUid == request.auth.uid || isAdmin());
+    }
+
+    // 11E. Grounded Knowledge Engine Queries & Cited Responses
+    match /knowledgeQueries/{queryId} {
+      allow get: if isVerifiedUser() && isValidId(queryId) && (existing().ownerUid == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() && (resource.data.ownerUid == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser() && isValidId(queryId)
+        && isValidKnowledgeQuery(incoming(), queryId)
+        && incoming().createdAt == request.time;
+      allow delete: if isVerifiedUser() && isValidId(queryId) && (existing().ownerUid == request.auth.uid || isAdmin());
+    }
+
+    // 12. Knowledge Documents & Chunks Subcollection (Existing RAG Metadata)
+    match /knowledgeDocuments/{docId} {
+      allow get: if isVerifiedUser() && isValidId(docId) && (existing().ownerUid == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() && (resource.data.ownerUid == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser() && isValidId(docId)
+        && isValidKnowledgeDocument(incoming())
+        && incoming().createdAt == request.time;
+      allow delete: if isVerifiedUser() && isValidId(docId) && (existing().ownerUid == request.auth.uid || isAdmin());
+
+      match /chunks/{chunkId} {
+        allow get: if isVerifiedUser() && isValidId(docId) && isValidId(chunkId)
+          && (get(/databases/$(database)/documents/knowledgeDocuments/$(docId)).data.ownerUid == request.auth.uid || isAdmin());
+        allow list: if isVerifiedUser() && isValidId(docId)
+          && (resource.data.ownerUid == request.auth.uid || isAdmin())
+          && (get(/databases/$(database)/documents/knowledgeDocuments/$(docId)).data.ownerUid == request.auth.uid || isAdmin());
+        allow create: if isVerifiedUser() && isValidId(docId) && isValidId(chunkId)
+          && isValidKnowledgeChunk(incoming())
+          && incoming().createdAt == request.time
+          && get(/databases/$(database)/documents/knowledgeDocuments/$(docId)).data.ownerUid == request.auth.uid;
+        allow delete: if isVerifiedUser() && isValidId(docId) && isValidId(chunkId)
+          && (get(/databases/$(database)/documents/knowledgeDocuments/$(docId)).data.ownerUid == request.auth.uid || isAdmin());
+      }
+    }
+
+    // 13. Maintenance History (Immutable Audit Records Linked to Owned Equipment & Work Order)
+    match /maintenanceHistory/{historyId} {
+      allow get: if isVerifiedUser() && isValidId(historyId) && (existing().ownerUid == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() && (resource.data.ownerUid == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser() && isValidId(historyId)
+        && isValidMaintenanceHistory(incoming(), historyId)
+        && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/equipment/$(incoming().equipmentId))
+        && get(/databases/$(database)/documents/equipment/$(incoming().equipmentId)).data.ownerUid == request.auth.uid
+        && exists(/databases/$(database)/documents/workOrders/$(incoming().workOrderId))
+        && get(/databases/$(database)/documents/workOrders/$(incoming().workOrderId)).data.ownerUid == request.auth.uid;
+      allow delete: if isVerifiedUser() && isValidId(historyId) && isAdmin();
+    }
+
+    // 13B. Audit Logs (Immutable Human Governance Audit Trail)
+    match /auditLogs/{auditId} {
+      allow get: if isVerifiedUser() && isValidId(auditId) && (existing().ownerUid == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() && (resource.data.ownerUid == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser() && isValidId(auditId)
+        && isValidAuditLog(incoming(), auditId)
+        && incoming().createdAt == request.time;
+      allow delete: if isVerifiedUser() && isValidId(auditId) && isAdmin();
+    }
+
+    // 14. Maintenance Reports (Immutable Audit Artifacts)
+    match /maintenanceReports/{reportId} {
+      allow get: if isVerifiedUser() && isValidId(reportId) && (existing().ownerUid == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() && (resource.data.ownerUid == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser() && isValidId(reportId)
+        && isValidMaintenanceReport(incoming())
+        && incoming().createdAt == request.time;
+      allow delete: if isVerifiedUser() && isValidId(reportId) && (existing().ownerUid == request.auth.uid || isAdmin());
+    }
+
+    // 15. Agent Sessions & Messages Subcollection
+    match /agentSessions/{sessionId} {
+      allow get: if isVerifiedUser() && isValidId(sessionId) && (existing().ownerUid == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() && (resource.data.ownerUid == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser() && isValidId(sessionId)
+        && isValidAgentSession(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() && isValidId(sessionId)
+        && isValidAgentSession(incoming())
+        && (existing().ownerUid == request.auth.uid || isAdmin())
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'assetId', 'updatedAt']);
+      allow delete: if isVerifiedUser() && isValidId(sessionId) && (existing().ownerUid == request.auth.uid || isAdmin());
+
+      match /messages/{messageId} {
+        allow get: if isVerifiedUser() && isValidId(sessionId) && isValidId(messageId)
+          && (get(/databases/$(database)/documents/agentSessions/$(sessionId)).data.ownerUid == request.auth.uid || isAdmin());
+        allow list: if isVerifiedUser() && isValidId(sessionId)
+          && (resource.data.ownerUid == request.auth.uid || isAdmin())
+          && (get(/databases/$(database)/documents/agentSessions/$(sessionId)).data.ownerUid == request.auth.uid || isAdmin());
+        allow create: if isVerifiedUser() && isValidId(sessionId) && isValidId(messageId)
+          && isValidAgentMessage(incoming())
+          && incoming().createdAt == request.time
+          && get(/databases/$(database)/documents/agentSessions/$(sessionId)).data.ownerUid == request.auth.uid;
+        allow delete: if isVerifiedUser() && isValidId(sessionId) && isValidId(messageId)
+          && (get(/databases/$(database)/documents/agentSessions/$(sessionId)).data.ownerUid == request.auth.uid || isAdmin());
+      }
+    }
+
+    // 16. Phase 9 Equipment Health Assessments (Owner-Isolated, Linked to Owned Equipment)
+    match /equipmentHealthAssessments/{assessmentId} {
+      allow get: if isVerifiedUser() && isValidId(assessmentId) && (existing().ownerUid == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() && (resource.data.ownerUid == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser() && isValidId(assessmentId)
+        && isValidEquipmentHealthAssessment(incoming(), assessmentId)
+        && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/equipment/$(incoming().equipmentId))
+        && get(/databases/$(database)/documents/equipment/$(incoming().equipmentId)).data.ownerUid == request.auth.uid;
+      allow delete: if isVerifiedUser() && isValidId(assessmentId) && (existing().ownerUid == request.auth.uid || isAdmin());
+    }
+
+    // 17. Phase 9 Predictive Insights (Owner-Isolated, Linked to Owned Equipment)
+    match /predictiveInsights/{insightId} {
+      allow get: if isVerifiedUser() && isValidId(insightId) && (existing().ownerUid == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() && (resource.data.ownerUid == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser() && isValidId(insightId)
+        && isValidPredictiveInsight(incoming(), insightId)
+        && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/equipment/$(incoming().equipmentId))
+        && get(/databases/$(database)/documents/equipment/$(incoming().equipmentId)).data.ownerUid == request.auth.uid;
+      allow delete: if isVerifiedUser() && isValidId(insightId) && (existing().ownerUid == request.auth.uid || isAdmin());
+    }
+
+    // 18. Phase 9 Equipment Analytics Snapshots (Owner-Isolated, Linked to Owned Equipment)
+    match /equipmentAnalyticsSnapshots/{snapshotId} {
+      allow get: if isVerifiedUser() && isValidId(snapshotId) && (existing().ownerUid == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() && (resource.data.ownerUid == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser() && isValidId(snapshotId)
+        && isValidEquipmentAnalyticsSnapshot(incoming(), snapshotId)
+        && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/equipment/$(incoming().equipmentId))
+        && get(/databases/$(database)/documents/equipment/$(incoming().equipmentId)).data.ownerUid == request.auth.uid;
+      allow delete: if isVerifiedUser() && isValidId(snapshotId) && (existing().ownerUid == request.auth.uid || isAdmin());
+    }
+
+    // 19. Phase 10 Operational Maintenance Reports (Owner-Isolated, Immutable Terminal Snapshots)
+    match /reports/{reportId} {
+      allow get: if isVerifiedUser() && isValidId(reportId) && (existing().ownerUid == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() && (resource.data.ownerUid == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser() && isValidId(reportId)
+        && isValidOperationalReport(incoming(), reportId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          !('equipmentId' in incoming())
+          || incoming().equipmentId == ''
+          || (
+            exists(/databases/$(database)/documents/equipment/$(incoming().equipmentId))
+            && get(/databases/$(database)/documents/equipment/$(incoming().equipmentId)).data.ownerUid == request.auth.uid
+          )
+        );
+      allow update: if isVerifiedUser() && isValidId(reportId)
+        && isValidOperationalReport(incoming(), reportId)
+        && (existing().ownerUid == request.auth.uid || isAdmin())
+        && (existing().reportStatus == 'GENERATING' || isAdmin())
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().reportId == existing().reportId
+        && incoming().reportType == existing().reportType
+        && incoming().dataSnapshotVersion == existing().dataSnapshotVersion
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'reportStatus', 'fileStorageReference', 'fileSizeBytes', 'pdfSha256', 'failureReason', 'updatedAt'
+        ]);
+      allow delete: if isVerifiedUser() && isValidId(reportId) && isAdmin();
+    }
+  }
+}
