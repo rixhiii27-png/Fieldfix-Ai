@@ -101,6 +101,23 @@ function createIndustrialChassisTexture(maxAnisotropy: number): THREE.CanvasText
   return tex;
 }
 
+function createRadialStageTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d')!;
+  const grad = ctx.createRadialGradient(128, 128, 36, 128, 128, 128);
+  grad.addColorStop(0, 'rgba(22, 18, 15, 0.92)');
+  grad.addColorStop(0.65, 'rgba(14, 12, 10, 0.55)');
+  grad.addColorStop(1, 'rgba(10, 9, 8, 0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 256, 256);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
+}
+
 export const EnergySiteHero3D: React.FC<EnergySiteHero3DProps> = React.memo(
   ({ hasActiveAlert = false }) => {
     const mountRef = useRef<HTMLDivElement | null>(null);
@@ -121,36 +138,42 @@ export const EnergySiteHero3D: React.FC<EnergySiteHero3DProps> = React.memo(
 
       const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       const isSoftwareGl = probe.isSoftware;
+      const isAndroidOrTouch =
+        /Android|Mobi/i.test(navigator.userAgent) ||
+        window.matchMedia('(pointer: coarse)').matches;
 
       const getViewportMetrics = () => {
-        const w = Math.max(300, container.clientWidth || window.innerWidth);
-        const h = Math.max(260, container.clientHeight || 480);
-        return { w, h, narrow: w < 768 };
+        const w = Math.max(280, container.clientWidth || window.innerWidth);
+        const h = Math.max(240, container.clientHeight || 480);
+        return { w, h, narrow: window.innerWidth < 1024 };
       };
 
       let vp = getViewportMetrics();
 
       const scene = new THREE.Scene();
-      scene.background = new THREE.Color('#0A0908');
-      scene.fog = new THREE.FogExp2('#0A0908', 0.038);
+      scene.background = null;
 
-      const camera = new THREE.PerspectiveCamera(vp.narrow ? 46 : 36, vp.w / vp.h, 0.1, 100);
-      camera.position.set(vp.narrow ? 2.5 : 5.8, vp.narrow ? 4.4 : 3.6, vp.narrow ? 12.2 : 9.4);
-      camera.lookAt(vp.narrow ? 0.1 : -1.0, 1.35, 0);
+      const camera = new THREE.PerspectiveCamera(vp.narrow ? 44 : 38, vp.w / vp.h, 0.25, 55);
+      camera.position.set(vp.narrow ? 2.4 : 4.2, vp.narrow ? 4.3 : 3.85, vp.narrow ? 13.0 : 12.6);
+      camera.lookAt(vp.narrow ? 0.0 : -0.15, 1.4, 0);
 
       const renderer = new THREE.WebGLRenderer({
-        antialias: !isSoftwareGl && !vp.narrow,
+        antialias: !isSoftwareGl,
+        alpha: true,
         powerPreference: 'high-performance',
       });
+      renderer.setClearColor(0x000000, 0);
       renderer.setSize(vp.w, vp.h);
       renderer.setPixelRatio(
-        isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, vp.narrow ? 1.4 : 2)
+        isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, vp.narrow || isAndroidOrTouch ? 1.5 : 2)
       );
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 1.12;
-      renderer.shadowMap.enabled = !isSoftwareGl && !vp.narrow;
+      renderer.toneMappingExposure = 1.15;
+      renderer.shadowMap.enabled = !isSoftwareGl && !vp.narrow && !isAndroidOrTouch;
       renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.domElement.style.display = 'block';
+      renderer.domElement.style.touchAction = 'pan-y';
 
       container.replaceChildren(renderer.domElement);
 
@@ -158,7 +181,11 @@ export const EnergySiteHero3D: React.FC<EnergySiteHero3DProps> = React.memo(
         e.preventDefault();
         setWebglFailed(true);
       };
+      const onContextRestored = () => {
+        setWebglFailed(false);
+      };
       renderer.domElement.addEventListener('webglcontextlost', onContextLost);
+      renderer.domElement.addEventListener('webglcontextrestored', onContextRestored);
 
       const pmrem = new THREE.PMREMGenerator(renderer);
       const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
@@ -166,7 +193,7 @@ export const EnergySiteHero3D: React.FC<EnergySiteHero3DProps> = React.memo(
       pmrem.dispose();
 
       // Cinematic Obsidian + Burgundy + Warm Taupe 3-Point Studio Lighting
-      const hemi = new THREE.HemisphereLight('#A9927D', '#0A0908', 0.95);
+      const hemi = new THREE.HemisphereLight('#A9927D', '#0A0908', 1.0);
       scene.add(hemi);
 
       const keyLight = new THREE.DirectionalLight('#F2F4F3', 2.25);
@@ -199,40 +226,48 @@ export const EnergySiteHero3D: React.FC<EnergySiteHero3DProps> = React.memo(
       emberPoint.position.set(1.2, 1.3, 1.35);
       scene.add(emberPoint);
 
-      // Ground architectural plane + weathered concrete foundation pad
-      const groundMat = new THREE.MeshStandardMaterial({
-        color: '#0A0908',
-        roughness: 0.94,
-        metalness: 0.06,
+      // Bounded radial architectural ground shadow disc (preserves alpha transparency outside site)
+      const stageTex = createRadialStageTexture();
+      const groundMat = new THREE.MeshBasicMaterial({
+        map: stageTex,
+        transparent: true,
+        depthWrite: false,
       });
-      const ground = new THREE.Mesh(new THREE.PlaneGeometry(70, 70), groundMat);
+      const ground = new THREE.Mesh(new THREE.CircleGeometry(9.2, 48), groundMat);
       ground.rotation.x = -Math.PI / 2;
-      ground.receiveShadow = true;
+      ground.position.y = -0.04;
+      ground.renderOrder = 0;
       scene.add(ground);
+
+      // Non-coplanar foundation pad + trim (strict Y separation prevents Z-fighting on Android)
+      const padBorderMat = new THREE.MeshStandardMaterial({
+        color: '#5E503F',
+        roughness: 0.45,
+        metalness: 0.55,
+      });
+      const padTrim = new THREE.Mesh(new THREE.BoxGeometry(11.96, 0.06, 6.96), padBorderMat);
+      padTrim.position.set(0.15, 0.01, 0);
+      scene.add(padTrim);
 
       const padMat = new THREE.MeshStandardMaterial({
         color: '#171412',
         roughness: 0.78,
         metalness: 0.18,
       });
-      const pad = new THREE.Mesh(new THREE.BoxGeometry(11.8, 0.16, 6.8), padMat);
-      pad.position.set(0.15, 0.08, 0);
+      const pad = new THREE.Mesh(new THREE.BoxGeometry(11.8, 0.12, 6.8), padMat);
+      pad.position.set(0.15, 0.1, 0);
       pad.receiveShadow = true;
       scene.add(pad);
 
-      const padBorderMat = new THREE.MeshStandardMaterial({
-        color: '#5E503F',
-        roughness: 0.45,
-        metalness: 0.55,
+      const grid = new THREE.GridHelper(16, 20, '#5E503F', '#241F1A');
+      grid.position.y = -0.015;
+      grid.renderOrder = 1;
+      const gridMats = Array.isArray(grid.material) ? grid.material : [grid.material];
+      gridMats.forEach((m) => {
+        m.opacity = 0.26;
+        m.transparent = true;
+        m.depthWrite = false;
       });
-      const padTrim = new THREE.Mesh(new THREE.BoxGeometry(11.96, 0.04, 6.96), padBorderMat);
-      padTrim.position.set(0.15, 0.02, 0);
-      scene.add(padTrim);
-
-      const grid = new THREE.GridHelper(34, 34, '#5E503F', '#181412');
-      grid.position.y = 0.015;
-      (grid.material as THREE.Material).opacity = 0.32;
-      (grid.material as THREE.Material).transparent = true;
       scene.add(grid);
 
       // PBR Materials strictly harmonized to Official Brand Palette
@@ -491,8 +526,9 @@ export const EnergySiteHero3D: React.FC<EnergySiteHero3DProps> = React.memo(
       const pointerCurrent = { x: 0, y: 0 };
 
       const onPointerMove = (e: PointerEvent) => {
-        if (vp.narrow || prefersReducedMotion) return;
+        if (vp.narrow || isAndroidOrTouch || prefersReducedMotion) return;
         const rect = container.getBoundingClientRect();
+        if (rect.width <= 0 || rect.height <= 0) return;
         const nx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
         const ny = ((e.clientY - rect.top) / rect.height) * 2 - 1;
         pointerTarget.x = THREE.MathUtils.clamp(nx, -1, 1);
@@ -503,9 +539,12 @@ export const EnergySiteHero3D: React.FC<EnergySiteHero3DProps> = React.memo(
       const syncResize = () => {
         if (!container) return;
         vp = getViewportMetrics();
-        camera.fov = vp.narrow ? 46 : 36;
+        camera.fov = vp.narrow ? 44 : 38;
         camera.aspect = vp.w / vp.h;
         camera.updateProjectionMatrix();
+        renderer.setPixelRatio(
+          isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, vp.narrow || isAndroidOrTouch ? 1.5 : 2)
+        );
         renderer.setSize(vp.w, vp.h);
       };
 
@@ -518,6 +557,15 @@ export const EnergySiteHero3D: React.FC<EnergySiteHero3DProps> = React.memo(
       let frameId = 0;
       let disposed = false;
       let isVisible = true;
+      let isPageVisible = !document.hidden;
+
+      const onVisibilityChange = () => {
+        isPageVisible = !document.hidden;
+        if (isPageVisible) {
+          clock.getDelta();
+        }
+      };
+      document.addEventListener('visibilitychange', onVisibilityChange);
 
       const io = new IntersectionObserver(
         (entries) => {
@@ -560,8 +608,8 @@ export const EnergySiteHero3D: React.FC<EnergySiteHero3DProps> = React.memo(
         if (disposed) return;
         const delta = Math.min(0.08, clock.getDelta());
 
-        if (!isVisible && !prefersReducedMotion) {
-          frameId = window.setTimeout(animate, 140);
+        if ((!isVisible || !isPageVisible) && !prefersReducedMotion) {
+          frameId = window.setTimeout(animate, 160);
           return;
         }
 
@@ -588,17 +636,17 @@ export const EnergySiteHero3D: React.FC<EnergySiteHero3DProps> = React.memo(
 
           if (vp.narrow) {
             const orbit = Math.sin(elapsed * 0.14) * 0.14;
-            camera.position.set(Math.sin(orbit + 0.22) * 12.6, 4.3, Math.cos(orbit + 0.22) * 12.6);
-            camera.lookAt(0.15, 1.3, 0);
+            camera.position.set(Math.sin(orbit + 0.2) * 13.0, 4.3, Math.cos(orbit + 0.2) * 13.0);
+            camera.lookAt(0.0, 1.35, 0);
           } else {
-            const orbit = Math.sin(elapsed * 0.14) * 0.12 + pointerCurrent.x * 0.18;
-            const dist = 10.6;
+            const orbit = Math.sin(elapsed * 0.14) * 0.11 + pointerCurrent.x * 0.15;
+            const dist = 13.4;
             camera.position.set(
-              Math.sin(orbit + 0.45) * dist - 0.5,
-              3.55 - pointerCurrent.y * 0.35,
-              Math.cos(orbit + 0.45) * dist
+              Math.sin(orbit + 0.34) * dist - 0.15,
+              3.75 - pointerCurrent.y * 0.32,
+              Math.cos(orbit + 0.34) * dist
             );
-            camera.lookAt(-1.15, 1.45, 0.05);
+            camera.lookAt(-0.15, 1.4, 0.05);
           }
         }
 
@@ -620,9 +668,12 @@ export const EnergySiteHero3D: React.FC<EnergySiteHero3DProps> = React.memo(
         resizeObs.disconnect();
         cancelAnimationFrame(frameId);
         clearTimeout(frameId);
+        document.removeEventListener('visibilitychange', onVisibilityChange);
         window.removeEventListener('pointermove', onPointerMove);
         window.removeEventListener('resize', syncResize);
         renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
+        renderer.domElement.removeEventListener('webglcontextrestored', onContextRestored);
+        stageTex.dispose();
         solarTex.dispose();
         chassisTex.dispose();
         envTex.dispose();

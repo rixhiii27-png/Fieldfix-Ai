@@ -160,11 +160,23 @@ export const HeroOverviewView: React.FC<HeroOverviewViewProps> = ({
 
   const [activeSection, setActiveSection] = useState<string>('overview');
   const [storyPhase, setStoryPhase] = useState<number>(0);
+  const [isDesktopLg, setIsDesktopLg] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 1024 : true
+  );
+
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 1024px)');
+    const update = () => setIsDesktopLg(mq.matches);
+    update();
+    mq.addEventListener('change', update);
+    return () => mq.removeEventListener('change', update);
+  }, []);
 
   // Smooth Lenis scrolling on desktop when reduced motion is not requested
   useEffect(() => {
     const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (prefersReduced || window.innerWidth < 768) return;
+    const isTouch = window.matchMedia('(pointer: coarse)').matches;
+    if (prefersReduced || isTouch || window.innerWidth < 1024) return;
 
     const lenis = new Lenis({
       duration: 1.05,
@@ -199,16 +211,16 @@ export const HeroOverviewView: React.FC<HeroOverviewViewProps> = ({
             '[data-hero-word]',
             {
               opacity: 0,
-              y: isMobile ? 18 : 28,
-              z: isMobile ? 0 : -65,
-              rotateX: isMobile ? 0 : 14,
+              y: isMobile ? 16 : 26,
+              z: isMobile ? 0 : -55,
+              rotateX: isMobile ? 0 : 12,
             },
             {
               opacity: 1,
               y: 0,
               z: 0,
               rotateX: 0,
-              duration: 0.6,
+              duration: 0.58,
               stagger: 0.04,
               clearProps: 'transform',
             }
@@ -216,7 +228,7 @@ export const HeroOverviewView: React.FC<HeroOverviewViewProps> = ({
           .fromTo(
             '[data-hero-copy]',
             { opacity: 0, y: 12 },
-            { opacity: 1, y: 0, duration: 0.45, stagger: 0.05, clearProps: 'transform' },
+            { opacity: 1, y: 0, duration: 0.44, stagger: 0.05, clearProps: 'transform' },
             '-=0.28'
           );
 
@@ -227,12 +239,12 @@ export const HeroOverviewView: React.FC<HeroOverviewViewProps> = ({
             {
               opacity: 1,
               y: 0,
-              duration: 0.5,
+              duration: 0.48,
               ease: 'power2.out',
               clearProps: 'transform',
               scrollTrigger: {
                 trigger: row,
-                start: 'top 90%',
+                start: 'top 93%',
                 once: true,
               },
             }
@@ -263,12 +275,12 @@ export const HeroOverviewView: React.FC<HeroOverviewViewProps> = ({
             {
               opacity: 1,
               y: 0,
-              duration: 0.48,
+              duration: 0.46,
               ease: 'power2.out',
-              clearProps: 'transform',
+              clearProps: 'transform,opacity',
               scrollTrigger: {
                 trigger: stepEl,
-                start: 'top 90%',
+                start: 'top 93%',
                 once: true,
               },
             }
@@ -277,7 +289,15 @@ export const HeroOverviewView: React.FC<HeroOverviewViewProps> = ({
       }
     }, root);
 
-    return () => ctx.revert();
+    let active = true;
+    document.fonts?.ready.then(() => {
+      if (active) ScrollTrigger.refresh();
+    });
+
+    return () => {
+      active = false;
+      ctx.revert();
+    };
   }, []);
 
   useEffect(() => {
@@ -327,34 +347,52 @@ export const HeroOverviewView: React.FC<HeroOverviewViewProps> = ({
       {/* ================================================================= */}
       <section
         id="overview"
-        className="relative w-full overflow-hidden bg-[#0A0908] pt-16 lg:min-h-[90vh] flex flex-col justify-between border-b border-[#5E503F]/45"
+        className="relative isolate w-full overflow-hidden bg-[#0A0908] ff-grid-surface pt-16 lg:min-h-[90vh] flex flex-col justify-between border-b border-[#5E503F]/45"
       >
-        {/* DESKTOP FULL-BLEED 3D STAGE */}
-        <div className="hidden lg:block absolute inset-0">
-          <EnergySiteHero3D hasActiveAlert={activeAnomalyCount > 0} />
-          <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0A0908] via-[#0A0908]/78 to-transparent w-[62%]" />
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-[#0A0908] via-[#0A0908]/65 to-transparent" />
-
-          {/* Architectural Wireframe Hairline Callout on Right 3D Stage */}
-          <div className="pointer-events-none absolute right-12 top-[28%] text-left space-y-1.5 border-l border-[#5E503F]/75 pl-3.5">
-            <div className="font-mono-tabular text-[10px] tracking-[0.16em] text-[#D96B7D]">01</div>
-            <div className="text-xs font-medium text-[#F2F4F3] leading-snug">
-              Utility Solar PV &amp; LFP BESS
+        {/* DESKTOP RIGHT-HAND 3D STAGE (Explicitly isolated layers: z-0 backdrop -> z-[2] WebGL -> z-10 foreground) */}
+        {isDesktopLg && (
+          <div className="absolute inset-y-0 left-[37%] right-0 z-[2] pointer-events-none">
+            {/* Subtle architectural typography behind the 3D model, physically occluded wherever opaque 3D geometry renders */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none select-none absolute inset-x-6 top-[16%] z-0 flex justify-between items-start opacity-45"
+            >
+              <span className="font-mono-tabular text-[10px] uppercase tracking-[0.22em] text-[#5E503F]">
+                SITE TELEMETRY · 3D ASSET TOPOLOGY
+              </span>
             </div>
-            <div className="text-[11px] text-[#A9927D]">Real-Time Twin Synchronized</div>
-            <div className="text-xs font-mono-tabular text-[#A9927D] pt-1">+</div>
+
+            <div className="relative z-[2] w-full h-full">
+              <EnergySiteHero3D hasActiveAlert={activeAnomalyCount > 0} />
+            </div>
+
+            <div className="pointer-events-none absolute inset-y-0 left-0 w-24 z-[3] bg-gradient-to-r from-[#0A0908] to-transparent" />
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 h-28 z-[3] bg-gradient-to-t from-[#0A0908] via-[#0A0908]/60 to-transparent" />
+
+            {/* Architectural Hairline Callout in Open Upper-Right Margin (Clear of 3D BMS silhouette) */}
+            <div className="pointer-events-none absolute right-8 xl:right-12 top-16 z-[4] text-left space-y-1 border-l border-[#5E503F]/75 pl-3.5">
+              <div className="font-mono-tabular text-[10px] tracking-[0.16em] text-[#D96B7D]">01</div>
+              <div className="text-xs font-medium text-[#F2F4F3] leading-snug">
+                Utility Solar PV &amp; LFP BESS
+              </div>
+              <div className="text-[11px] text-[#A9927D]">Real-Time Twin Synchronized</div>
+            </div>
           </div>
-        </div>
+        )}
 
-        {/* MOBILE / TABLET DEDICATED 3D STAGE */}
-        <div className="lg:hidden relative w-full h-[250px] sm:h-[320px] border-b border-[#5E503F]/45 bg-[#0A0908]">
-          <EnergySiteHero3D hasActiveAlert={activeAnomalyCount > 0} />
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-[#0A0908] to-transparent" />
-        </div>
+        {/* MOBILE / TABLET DEDICATED 3D STAGE (Only mounted below lg breakpoint — single WebGL context) */}
+        {!isDesktopLg && (
+          <div className="relative isolate w-full h-[250px] sm:h-[320px] border-b border-[#5E503F]/45 bg-[#0A0908] ff-grid-surface overflow-hidden">
+            <div className="relative z-[2] w-full h-full">
+              <EnergySiteHero3D hasActiveAlert={activeAnomalyCount > 0} />
+            </div>
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 h-12 z-[3] bg-gradient-to-t from-[#0A0908] to-transparent" />
+          </div>
+        )}
 
-        {/* HERO EDITORIAL CONTENT */}
+        {/* HERO EDITORIAL CONTENT (Left Column — Clear Negative Space, Zero Collision with 3D Stage) */}
         <div className="relative z-10 max-w-[1400px] w-full mx-auto px-5 sm:px-8 lg:px-10 py-8 sm:py-12 lg:py-16 lg:min-h-[calc(90vh-64px)] flex flex-col justify-between gap-10">
-          <div className="max-w-2xl space-y-6 lg:pt-8">
+          <div className="max-w-xl lg:max-w-[43%] space-y-6 lg:pt-8">
             <div
               data-hero-copy
               className="font-mono-tabular text-[11px] sm:text-xs tracking-[0.16em] uppercase text-[#D96B7D]"
@@ -362,8 +400,8 @@ export const HeroOverviewView: React.FC<HeroOverviewViewProps> = ({
               FieldFix AI · Solar PV &amp; LFP BMS Intelligence
             </div>
 
-            <div className="perspective-[1100px]">
-              <h1 className="font-display font-extrabold tracking-[-0.03em] leading-[0.98] text-[clamp(2.25rem,5.2vw,4.6rem)] text-[#F2F4F3]">
+            <div className={isDesktopLg ? 'perspective-[1100px]' : ''}>
+              <h1 className="font-display font-extrabold tracking-[-0.03em] leading-[0.98] text-[clamp(2.2rem,4.4vw,4.35rem)] text-[#F2F4F3]">
                 {['INTELLIGENCE', 'FOR THE ENERGY', 'THAT MOVES US.'].map((line, lIdx) => (
                   <span key={lIdx} className="block">
                     {line.split(' ').map((word, wIdx) => (
@@ -371,11 +409,7 @@ export const HeroOverviewView: React.FC<HeroOverviewViewProps> = ({
                         key={`${lIdx}-${wIdx}`}
                         data-hero-word
                         className={`inline-block mr-[0.22em] last:mr-0 ${
-                          word === 'ENERGY'
-                            ? 'text-[#A9927D]'
-                            : word === 'INTELLIGENCE'
-                              ? 'text-[#F2F4F3]'
-                              : 'text-[#F2F4F3]'
+                          word === 'ENERGY' ? 'text-[#A9927D]' : 'text-[#F2F4F3]'
                         }`}
                       >
                         {word}
@@ -388,7 +422,7 @@ export const HeroOverviewView: React.FC<HeroOverviewViewProps> = ({
 
             <p
               data-hero-copy
-              className="text-sm sm:text-base lg:text-[17px] text-[#A9927D] max-w-xl leading-relaxed"
+              className="text-sm sm:text-base lg:text-[17px] text-[#A9927D] max-w-lg leading-relaxed"
             >
               Predict. Diagnose. Maintain. One intelligent platform for the next generation of energy
               infrastructure.
@@ -416,10 +450,10 @@ export const HeroOverviewView: React.FC<HeroOverviewViewProps> = ({
             </div>
           </div>
 
-          {/* Bottom Study / Live Telemetry Metadata Row (Reference-inspired, Unboxed) */}
+          {/* Bottom Study / Live Telemetry Metadata Row (Unboxed, Clear Contrast Above Floor) */}
           <div
             data-hero-copy
-            className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-t border-[#5E503F]/50 pt-5"
+            className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-t border-[#5E503F]/50 pt-5 bg-[#0A0908]/85 lg:bg-transparent"
           >
             <div className="flex flex-wrap items-center gap-x-6 gap-y-2 font-mono-tabular text-xs">
               <div>

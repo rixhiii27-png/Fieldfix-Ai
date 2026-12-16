@@ -55,25 +55,24 @@ export const ScrollDepthHeadline: React.FC<ScrollDepthHeadlineProps> = React.mem
       const words = Array.from(el.querySelectorAll<HTMLElement>('[data-depth-word]'));
       if (words.length === 0) return;
 
-      const isMobile = window.innerWidth < 768;
+      const isMobile =
+        window.innerWidth < 768 || window.matchMedia('(pointer: coarse)').matches;
 
       const ctx = gsap.context(() => {
         if (isMobile) {
           gsap.fromTo(
             words,
-            { opacity: 0, y: 16, scale: 0.98 },
+            { opacity: 0, y: 14 },
             {
               opacity: 1,
               y: 0,
-              scale: 1,
-              duration: 0.42,
-              stagger: variant === 'sequential' ? 0.1 : 0.03,
+              duration: 0.4,
+              stagger: variant === 'sequential' ? 0.08 : 0.025,
               ease: 'power3.out',
-              force3D: true,
-              clearProps: 'transform',
+              clearProps: 'transform,opacity',
               scrollTrigger: {
                 trigger: el,
-                start: 'top 92%',
+                start: 'top 95%',
                 once: true,
               },
             }
@@ -100,21 +99,16 @@ export const ScrollDepthHeadline: React.FC<ScrollDepthHeadlineProps> = React.mem
           stagger: variant === 'sequential' ? 0.12 : 0.04,
           ease: 'power3.out',
           force3D: true,
-          clearProps: 'transform',
+          clearProps: 'transform,opacity',
           scrollTrigger: {
             trigger: el,
-            start: 'top 88%',
+            start: 'top 92%',
             once: true,
           },
         });
       }, el);
 
-      const refreshTimer = window.setTimeout(() => {
-        ScrollTrigger.refresh();
-      }, 150);
-
       return () => {
-        window.clearTimeout(refreshTimer);
         ctx.revert();
       };
     }, [variant, linesKey]);
@@ -122,9 +116,9 @@ export const ScrollDepthHeadline: React.FC<ScrollDepthHeadlineProps> = React.mem
     const Tag = as;
 
     return (
-      <div ref={containerRef} className="perspective-[1100px]">
+      <div ref={containerRef} className="md:perspective-[1100px]">
         <Tag
-          className={`[transform-style:preserve-3d] font-display font-bold tracking-[-0.025em] leading-[1.06] ${
+          className={`md:[transform-style:preserve-3d] font-display font-bold tracking-[-0.025em] leading-[1.06] ${
             align === 'center' ? 'text-center' : 'text-left'
           } ${className}`}
         >
@@ -143,7 +137,7 @@ export const ScrollDepthHeadline: React.FC<ScrollDepthHeadlineProps> = React.mem
                     <span
                       key={`${lineIdx}-${wordIdx}`}
                       data-depth-word
-                      className={`inline-block origin-[50%_80%] backface-hidden mr-[0.24em] last:mr-0 ${colorClass}`}
+                      className={`inline-block origin-[50%_80%] md:backface-hidden mr-[0.24em] last:mr-0 ${colorClass}`}
                     >
                       {word}
                     </span>

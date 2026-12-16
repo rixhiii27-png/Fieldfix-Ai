@@ -148,13 +148,24 @@ export const DigitalTwinViewport3D: React.FC<DigitalTwinViewport3DProps> = ({
   onSelectTwinOption,
 }) => {
   const mountRef = useRef<HTMLDivElement | null>(null);
+  const hudRef = useRef<HTMLDivElement | null>(null);
+  const dockRef = useRef<HTMLDivElement | null>(null);
+  const uiBoundsRef = useRef({
+    hudRight: 0,
+    hudBottom: 0,
+    dockLeft: 9999,
+    dockRight: 0,
+    dockTop: 9999,
+  });
   const labelPinRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const [exploded, setExploded] = useState(false);
   const [thermalOverlay, setThermalOverlay] = useState(true);
   const [showLabels, setShowLabels] = useState(true);
   const [demoArchOverride, setDemoArchOverride] = useState<DigitalTwinArchitecture | null>(null);
   const [cameraPreset, setCameraPreset] = useState<'overview' | 'front' | 'top'>('overview');
-  const [dockOpen, setDockOpen] = useState(true);
+  const [dockOpen, setDockOpen] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 640 : true
+  );
   const [webglFailed, setWebglFailed] = useState(false);
 
   const propArchitecture = resolveArchitectureFromProps(asset, twinState);
@@ -238,6 +249,26 @@ export const DigitalTwinViewport3D: React.FC<DigitalTwinViewport3DProps> = ({
     const container = mountRef.current;
     if (!container) return;
 
+    const updateUiBounds = () => {
+      const cRect = container.getBoundingClientRect();
+      const hRect = hudRef.current?.getBoundingClientRect();
+      const dRect = dockRef.current?.getBoundingClientRect();
+      uiBoundsRef.current = {
+        hudRight: hRect ? hRect.right - cRect.left + 8 : 0,
+        hudBottom: hRect ? hRect.bottom - cRect.top + 8 : 0,
+        dockLeft: dRect ? dRect.left - cRect.left - 8 : 9999,
+        dockRight: dRect ? dRect.right - cRect.left + 8 : 0,
+        dockTop: dRect ? dRect.top - cRect.top - 8 : 9999,
+      };
+    };
+    const rafBounds = requestAnimationFrame(updateUiBounds);
+    return () => cancelAnimationFrame(rafBounds);
+  }, [dockOpen, twinState, twinLoading, activeArchitecture, showLabels]);
+
+  useEffect(() => {
+    const container = mountRef.current;
+    if (!container) return;
+
     const probe = detectSoftwareWebGL();
     if (!probe.supported) {
       setWebglFailed(true);
@@ -247,28 +278,34 @@ export const DigitalTwinViewport3D: React.FC<DigitalTwinViewport3DProps> = ({
     const isSoftwareGl = probe.isSoftware;
     const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const isMobile = window.innerWidth < 768;
+    const isAndroidOrTouch =
+      /Android|Mobi/i.test(navigator.userAgent) ||
+      window.matchMedia('(pointer: coarse)').matches;
 
-    const width = container.clientWidth || 720;
-    const height = container.clientHeight || 480;
+    const width = Math.max(280, container.clientWidth || 720);
+    const height = Math.max(280, container.clientHeight || 480);
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color('#0A0908');
-    scene.fog = new THREE.FogExp2('#0A0908', 0.042);
+    scene.fog = new THREE.FogExp2('#0A0908', 0.032);
 
-    const camera = new THREE.PerspectiveCamera(isMobile ? 48 : 42, width / height, 0.1, 80);
+    const camera = new THREE.PerspectiveCamera(isMobile ? 48 : 42, width / height, 0.25, 48);
     camera.position.set(isMobile ? 6.2 : 5.4, isMobile ? 4.0 : 3.6, isMobile ? 7.4 : 6.2);
 
     const renderer = new THREE.WebGLRenderer({
-      antialias: !isSoftwareGl && !isMobile,
+      antialias: !isSoftwareGl,
       powerPreference: 'high-performance',
     });
     renderer.setSize(width, height);
-    renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, isMobile ? 1.5 : 2));
+    renderer.setPixelRatio(
+      isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, isMobile || isAndroidOrTouch ? 1.5 : 2)
+    );
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.15;
-    renderer.shadowMap.enabled = !isSoftwareGl && !isMobile;
+    renderer.shadowMap.enabled = !isSoftwareGl && !isMobile && !isAndroidOrTouch;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.domElement.style.display = 'block';
 
     container.replaceChildren(renderer.domElement);
 
@@ -276,7 +313,11 @@ export const DigitalTwinViewport3D: React.FC<DigitalTwinViewport3DProps> = ({
       e.preventDefault();
       setWebglFailed(true);
     };
+    const onContextRestored = () => {
+      setWebglFailed(false);
+    };
     renderer.domElement.addEventListener('webglcontextlost', onContextLost);
+    renderer.domElement.addEventListener('webglcontextrestored', onContextRestored);
 
     const pmrem = new THREE.PMREMGenerator(renderer);
     const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
@@ -328,10 +369,15 @@ export const DigitalTwinViewport3D: React.FC<DigitalTwinViewport3DProps> = ({
       side: THREE.DoubleSide,
       transparent: true,
       opacity: 0.42,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
     });
     const ring = new THREE.Mesh(new THREE.RingGeometry(4.2, 4.3, 64), ringMat);
     ring.rotation.x = -Math.PI / 2;
-    ring.position.y = 0.015;
+    ring.position.y = 0.025;
+    ring.renderOrder = 1;
     scene.add(ring);
 
     const componentMaterials = new Map<string, THREE.MeshStandardMaterial[]>();
@@ -393,9 +439,12 @@ export const DigitalTwinViewport3D: React.FC<DigitalTwinViewport3DProps> = ({
         metalness: 0.45,
         transparent: true,
         opacity: 0.28,
+        depthWrite: false,
       })
     );
     doorFrame.position.set(1.12, 0, 0);
+    doorFrame.renderOrder = 2;
+    doorFrame.userData.nonOccluder = true;
     doorPivot.add(doorFrame);
     bmsRoot.add(doorPivot);
 
@@ -648,7 +697,25 @@ export const DigitalTwinViewport3D: React.FC<DigitalTwinViewport3DProps> = ({
     lfpRoot.add(hvTerminal);
     scene.add(lfpRoot);
 
+    const collectOccluders = (rootGroup: THREE.Group) => {
+      const list: THREE.Mesh[] = [];
+      rootGroup.traverse((obj) => {
+        if ((obj as THREE.Mesh).isMesh && !obj.userData?.nonOccluder) {
+          list.push(obj as THREE.Mesh);
+        }
+      });
+      return list;
+    };
+
+    const occludersByArch: Record<DigitalTwinArchitecture, THREE.Mesh[]> = {
+      bms: collectOccluders(bmsRoot),
+      solar_pv: collectOccluders(solarRoot),
+      inverter: collectOccluders(inverterRoot),
+      lfp_battery: collectOccluders(lfpRoot),
+    };
+
     const raycaster = new THREE.Raycaster();
+    const occlusionRaycaster = new THREE.Raycaster();
     const pointerNdc = new THREE.Vector2();
     let pointerDownPos = { x: 0, y: 0 };
     let lastHoverCheck = 0;
@@ -665,10 +732,12 @@ export const DigitalTwinViewport3D: React.FC<DigitalTwinViewport3DProps> = ({
     };
 
     const onPointerMove = (e: PointerEvent) => {
+      if (isAndroidOrTouch) return;
       const now = performance.now();
       if (now - lastHoverCheck < 50) return;
       lastHoverCheck = now;
       const rect = renderer.domElement.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
       pointerNdc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
       pointerNdc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
       raycaster.setFromCamera(pointerNdc, camera);
@@ -682,8 +751,9 @@ export const DigitalTwinViewport3D: React.FC<DigitalTwinViewport3DProps> = ({
     };
     const onPointerUp = (e: PointerEvent) => {
       const dist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
-      if (dist > 6) return;
+      if (dist > 8) return;
       const rect = renderer.domElement.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
       pointerNdc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
       pointerNdc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
       raycaster.setFromCamera(pointerNdc, camera);
@@ -701,14 +771,32 @@ export const DigitalTwinViewport3D: React.FC<DigitalTwinViewport3DProps> = ({
     renderer.domElement.addEventListener('pointerdown', onPointerDown);
     renderer.domElement.addEventListener('pointerup', onPointerUp);
 
+    const syncUiBoundsFromDom = () => {
+      const cRect = container.getBoundingClientRect();
+      const hRect = hudRef.current?.getBoundingClientRect();
+      const dRect = dockRef.current?.getBoundingClientRect();
+      uiBoundsRef.current = {
+        hudRight: hRect ? hRect.right - cRect.left + 8 : 0,
+        hudBottom: hRect ? hRect.bottom - cRect.top + 8 : 0,
+        dockLeft: dRect ? dRect.left - cRect.left - 8 : 9999,
+        dockRight: dRect ? dRect.right - cRect.left + 8 : 0,
+        dockTop: dRect ? dRect.top - cRect.top - 8 : 9999,
+      };
+    };
+
     const onResize = () => {
       if (!container) return;
       const w = Math.max(280, container.clientWidth || 720);
       const h = Math.max(280, container.clientHeight || 460);
+      const mobileNow = window.innerWidth < 768;
       camera.fov = w < 640 ? 48 : 42;
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
+      renderer.setPixelRatio(
+        isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, mobileNow || isAndroidOrTouch ? 1.5 : 2)
+      );
       renderer.setSize(w, h);
+      syncUiBoundsFromDom();
     };
     const resizeObs = new ResizeObserver(onResize);
     resizeObs.observe(container);
@@ -718,6 +806,16 @@ export const DigitalTwinViewport3D: React.FC<DigitalTwinViewport3DProps> = ({
     const _targetCamPos = new THREE.Vector3();
     const _targetLook = new THREE.Vector3();
     const _projVec = new THREE.Vector3();
+    const _anchorWorld = new THREE.Vector3();
+    const _occDir = new THREE.Vector3();
+    const _lastOccCamPos = new THREE.Vector3(999, 999, 999);
+    const _lastOccCamQuat = new THREE.Quaternion();
+    const pinOccludedCache = new Map<string, boolean>();
+    let lastOccCheckMs = 0;
+    let lastOccArch: DigitalTwinArchitecture | null = null;
+    let lastOccExploded: boolean | null = null;
+    let lastOccSelected: string | null = null;
+
     const _colorNominal = new THREE.Color('#241F1A');
     const _colorWarn = new THREE.Color('#C68B45');
     const _colorCrit = new THREE.Color('#C84B59');
@@ -735,6 +833,15 @@ export const DigitalTwinViewport3D: React.FC<DigitalTwinViewport3DProps> = ({
     let frameId = 0;
     let disposed = false;
     let isVisible = true;
+    let isPageVisible = !document.hidden;
+
+    const onVisibilityChange = () => {
+      isPageVisible = !document.hidden;
+      if (isPageVisible) {
+        clock.getDelta();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
 
     const io = new IntersectionObserver(
       (entries) => {
@@ -773,11 +880,57 @@ export const DigitalTwinViewport3D: React.FC<DigitalTwinViewport3DProps> = ({
       renderer.compile(scene, camera);
     }
 
+    const resolveAnchorWorld = (
+      arch: DigitalTwinArchitecture,
+      pinKey: string,
+      fallbackPos: [number, number, number],
+      targetCompId: string,
+      out: THREE.Vector3
+    ) => {
+      if (arch === 'bms') {
+        if (pinKey === 'bms_hvac') {
+          hvacGroup.getWorldPosition(out);
+          out.y += 0.36;
+          return;
+        }
+        if (pinKey === 'bms_master') {
+          bmsMasterUnit.getWorldPosition(out);
+          out.z += 0.84;
+          return;
+        }
+        if (pinKey === 'bms_rack_3') {
+          const rackIdxMatch = /^bms_rack_(\d+)$/.exec(targetCompId);
+          const idx = rackIdxMatch ? Math.min(5, Math.max(0, Number(rackIdxMatch[1]) - 1)) : 2;
+          rackGroups[idx].getWorldPosition(out);
+          out.z += 0.84;
+          return;
+        }
+        if (pinKey === 'bms_busbar') {
+          busbar.getWorldPosition(out);
+          out.z += 0.18;
+          return;
+        }
+      } else if (arch === 'inverter') {
+        if (pinKey === 'inv_fan') {
+          invBlowerGroup.getWorldPosition(out);
+          out.y += 0.34;
+          return;
+        }
+      } else if (arch === 'lfp_battery') {
+        if (pinKey === 'lfp_pack_core') {
+          lfpTrayGroups[1].getWorldPosition(out);
+          out.z += 0.78;
+          return;
+        }
+      }
+      out.set(fallbackPos[0], fallbackPos[1], fallbackPos[2]);
+    };
+
     const tick = () => {
       if (disposed) return;
       const delta = Math.min(0.08, clock.getDelta());
-      if (!isVisible) {
-        frameId = window.setTimeout(tick, 140);
+      if (!isVisible || !isPageVisible) {
+        frameId = window.setTimeout(tick, 160);
         return;
       }
       const cur = stateRef.current;
@@ -888,10 +1041,64 @@ export const DigitalTwinViewport3D: React.FC<DigitalTwinViewport3DProps> = ({
       if (cur.showLabels) {
         const cw = container.clientWidth || 720;
         const ch = container.clientHeight || 460;
+        const nowMs = performance.now();
+        const camMoved =
+          _lastOccCamPos.distanceToSquared(camera.position) > 0.0005 ||
+          _lastOccCamQuat.angleTo(camera.quaternion) > 0.003;
+        const stateChanged =
+          lastOccArch !== cur.activeArchitecture ||
+          lastOccExploded !== cur.exploded ||
+          lastOccSelected !== cur.selectedComponentId;
+        const shouldRunOcclusion =
+          stateChanged || (camMoved && nowMs - lastOccCheckMs >= 65) || nowMs - lastOccCheckMs >= 160;
+
+        if (shouldRunOcclusion) {
+          getActiveArchGroup().updateMatrixWorld(true);
+          _lastOccCamPos.copy(camera.position);
+          _lastOccCamQuat.copy(camera.quaternion);
+          lastOccCheckMs = nowMs;
+          lastOccArch = cur.activeArchitecture;
+          lastOccExploded = cur.exploded;
+          lastOccSelected = cur.selectedComponentId;
+        }
+
+        const occluders = occludersByArch[cur.activeArchitecture];
+        const uiBounds = uiBoundsRef.current;
+
         for (const pin of cur.activeCallouts) {
           const btn = labelPinRefs.current[pin.key];
           if (!btn) continue;
-          _projVec.set(pin.pos[0], pin.pos[1], pin.pos[2]).project(camera);
+
+          resolveAnchorWorld(
+            cur.activeArchitecture,
+            pin.key,
+            pin.pos,
+            pin.targetId,
+            _anchorWorld
+          );
+
+          if (shouldRunOcclusion) {
+            _occDir.copy(_anchorWorld).sub(camera.position);
+            const anchorDist = _occDir.length();
+            let occluded = false;
+            if (anchorDist > 0.08) {
+              _occDir.divideScalar(anchorDist);
+              occlusionRaycaster.set(camera.position, _occDir);
+              occlusionRaycaster.near = 0.05;
+              occlusionRaycaster.far = Math.max(0.06, anchorDist - 0.24);
+              const hits = occlusionRaycaster.intersectObjects(occluders, false);
+              occluded = hits.length > 0;
+            }
+            pinOccludedCache.set(pin.key, occluded);
+          }
+
+          if (pinOccludedCache.get(pin.key)) {
+            btn.style.opacity = '0';
+            btn.style.pointerEvents = 'none';
+            continue;
+          }
+
+          _projVec.copy(_anchorWorld).project(camera);
           if (_projVec.z > 1 || _projVec.z < -1) {
             btn.style.opacity = '0';
             btn.style.pointerEvents = 'none';
@@ -899,6 +1106,19 @@ export const DigitalTwinViewport3D: React.FC<DigitalTwinViewport3DProps> = ({
           }
           const sx = (_projVec.x * 0.5 + 0.5) * cw;
           const sy = (-_projVec.y * 0.5 + 0.5) * ch;
+
+          // Hide pin if outside viewport safe margin or overlapping HUD / Bottom Dock
+          const outOfBounds = sx < 18 || sx > cw - 18 || sy < 24 || sy > ch - 18;
+          const hitsHud = sx < uiBounds.hudRight && sy < uiBounds.hudBottom;
+          const hitsDock =
+            sy > uiBounds.dockTop && sx > uiBounds.dockLeft && sx < uiBounds.dockRight;
+
+          if (outOfBounds || hitsHud || hitsDock) {
+            btn.style.opacity = '0';
+            btn.style.pointerEvents = 'none';
+            continue;
+          }
+
           btn.style.transform = `translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0) translate(-50%, -100%)`;
           btn.style.opacity = '1';
           btn.style.pointerEvents = 'auto';
@@ -922,11 +1142,13 @@ export const DigitalTwinViewport3D: React.FC<DigitalTwinViewport3DProps> = ({
       resizeObs.disconnect();
       cancelAnimationFrame(frameId);
       clearTimeout(frameId);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
       window.removeEventListener('resize', onResize);
       renderer.domElement.removeEventListener('pointermove', onPointerMove);
       renderer.domElement.removeEventListener('pointerdown', onPointerDown);
       renderer.domElement.removeEventListener('pointerup', onPointerUp);
       renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
+      renderer.domElement.removeEventListener('webglcontextrestored', onContextRestored);
       controls.dispose();
       pvTex.dispose();
       envTex.dispose();
@@ -1003,11 +1225,11 @@ export const DigitalTwinViewport3D: React.FC<DigitalTwinViewport3DProps> = ({
   }
 
   return (
-    <div className="relative w-full h-[410px] sm:h-[470px] lg:h-[540px] bg-[#0A0908] border border-[#5E503F]/60 rounded-lg overflow-hidden">
+    <div className="relative isolate w-full h-[410px] sm:h-[470px] lg:h-[540px] bg-[#0A0908] border border-[#5E503F]/60 rounded-lg overflow-hidden">
       {/* Isolated WebGL canvas container */}
-      <div ref={mountRef} className="w-full h-full cursor-grab active:cursor-grabbing" />
+      <div ref={mountRef} className="relative z-0 w-full h-full cursor-grab active:cursor-grabbing" />
 
-      {/* Projected 3D Component Callout Pins */}
+      {/* Projected 3D Component Callout Pins (Occlusion & Safe-Zone Filtered) */}
       {showLabels && (
         <div className="pointer-events-none absolute inset-0 overflow-hidden z-[5]">
           {activeCallouts.map((pin) => {
@@ -1020,8 +1242,8 @@ export const DigitalTwinViewport3D: React.FC<DigitalTwinViewport3DProps> = ({
                 }}
                 type="button"
                 onClick={() => onSelectComponent(pin.targetId)}
-                style={{ opacity: 0 }}
-                className={`absolute top-0 left-0 px-2 py-0.5 rounded text-[10px] font-mono-tabular border transition-colors cursor-pointer whitespace-nowrap shadow-md ${
+                style={{ opacity: 0, transition: 'opacity 140ms ease' }}
+                className={`absolute top-0 left-0 px-2 py-0.5 rounded text-[10px] font-mono-tabular border cursor-pointer whitespace-nowrap shadow-md ${
                   isSelected
                     ? 'bg-[#49111C] text-[#F2F4F3] border-[#A9927D] font-semibold'
                     : pin.status === 'critical'
@@ -1039,8 +1261,11 @@ export const DigitalTwinViewport3D: React.FC<DigitalTwinViewport3DProps> = ({
         </div>
       )}
 
-      {/* Top-Left Synchronized Asset Context (Solid Obsidian Surface — Zero Backdrop Blur) */}
-      <div className="pointer-events-none absolute top-3 left-3 bg-[#0A0908]/95 border border-[#5E503F]/75 rounded-md px-3.5 py-2.5 max-w-[min(92%,500px)] space-y-1.5">
+      {/* Top-Left Synchronized Asset Context (Explicitly Layered Above 3D Canvas & Callouts) */}
+      <div
+        ref={hudRef}
+        className="pointer-events-none absolute top-3 left-3 z-10 bg-[#0A0908]/95 border border-[#5E503F]/75 rounded-md px-3.5 py-2.5 max-w-[min(92%,500px)] space-y-1.5"
+      >
         <div className="flex flex-wrap items-center gap-1.5">
           <p className="font-mono-tabular text-[11px] uppercase tracking-wider text-[#A9927D]">
             3D Twin ({activeArchitecture.replace('_', ' ').toUpperCase()}) ·{' '}
@@ -1080,7 +1305,10 @@ export const DigitalTwinViewport3D: React.FC<DigitalTwinViewport3DProps> = ({
       </div>
 
       {/* Collapsible Unified Bottom Control Dock */}
-      <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-10 w-[min(95%,780px)] flex flex-col items-center">
+      <div
+        ref={dockRef}
+        className="absolute bottom-3 left-1/2 -translate-x-1/2 z-20 w-[min(95%,780px)] flex flex-col items-center"
+      >
         <button
           type="button"
           onClick={() => setDockOpen((v) => !v)}
