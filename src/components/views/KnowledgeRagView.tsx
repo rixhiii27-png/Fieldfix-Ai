@@ -37,6 +37,7 @@ interface KnowledgeRagViewProps {
   isAuthenticated?: boolean;
   savedEquipment?: SavedEquipmentRecord[];
   onDocumentIndexed?: (doc: KnowledgeDocItem) => Promise<void>;
+  onBack?: () => void;
 }
 
 const SAMPLE_QUESTIONS = [
@@ -50,6 +51,7 @@ export const KnowledgeRagView: React.FC<KnowledgeRagViewProps> = ({
   isAuthenticated = false,
   savedEquipment = [],
   onDocumentIndexed,
+  onBack,
 }) => {
   // Phase 8 & fallback document library
   const [p8Docs, setP8Docs] = useState<Phase8KnowledgeDocument[]>([]);
@@ -401,16 +403,17 @@ export const KnowledgeRagView: React.FC<KnowledgeRagViewProps> = ({
   );
 
   const inputClass =
-    'mt-1 w-full bg-[#0A0908] border border-[#5E503F]/60 rounded-md px-3 py-2 text-xs text-[#F2F4F3] placeholder:text-[#8A7A68] focus:outline-none focus:border-[#A9927D]';
+    'mt-1 w-full min-h-[42px] bg-[#0A0908] border border-[#5E503F]/60 rounded-xl px-3.5 py-2 text-xs text-[#F2F4F3] placeholder:text-[#8A7A68] focus:outline-none focus:border-[#A9927D]';
 
   return (
     <div className="space-y-6 overflow-x-hidden">
       <PageHeader
+        onBack={onBack}
         eyebrow="Module 05 · Technical Knowledge Engine (Semantic RAG)"
         title="Grounded Technical Documentation & Retrieval"
         description="Multi-format semantic vector RAG powered by gemini-embedding-2. Enforces OEM/model scoping, page citations, prompt-injection isolation, and honest abstention when evidence is missing."
         actions={
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar max-w-full pb-1 sm:pb-0">
             {[
               { id: 'all', label: 'All Docs' },
               { id: 'bms_service', label: 'BMS' },
@@ -422,7 +425,7 @@ export const KnowledgeRagView: React.FC<KnowledgeRagViewProps> = ({
                 key={cat.id}
                 type="button"
                 onClick={() => setCategoryFilter(cat.id)}
-                className={`px-3 py-1.5 rounded-md text-xs border transition-colors whitespace-nowrap cursor-pointer ${
+                className={`ff-press min-h-[40px] px-3.5 py-2 rounded-xl text-xs border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   categoryFilter === cat.id
                     ? 'bg-[#49111C] text-[#F2F4F3] border-[#7A2334] font-semibold'
                     : 'bg-[#181412] text-[#A9927D] border-[#5E503F]/55 hover:border-[#A9927D] hover:text-[#F2F4F3]'
@@ -436,7 +439,7 @@ export const KnowledgeRagView: React.FC<KnowledgeRagViewProps> = ({
       />
 
       {!isAuthenticated && (
-        <div className="p-3.5 rounded-lg bg-[#C68B45]/10 border border-[#C68B45]/45 text-xs text-[#F2F4F3] flex items-start gap-2.5">
+        <div className="p-4 rounded-2xl bg-[#C68B45]/10 border border-[#C68B45]/45 text-xs text-[#F2F4F3] flex items-start gap-2.5">
           <Info className="w-4 h-4 text-[#C68B45] shrink-0 mt-0.5" />
           <span>
             Local Demo Mode: basic `.txt`/`.md`/`.pdf` search runs in memory. Sign in with Google to
@@ -449,7 +452,7 @@ export const KnowledgeRagView: React.FC<KnowledgeRagViewProps> = ({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* LEFT COLUMN: Grounded Query Workspace */}
         <div className="lg:col-span-7 space-y-5 min-w-0">
-          <div className="ff-panel rounded-lg p-5 space-y-4">
+          <div className="ff-panel rounded-2xl p-5 space-y-4">
             <h2 className="font-display text-base font-semibold text-[#F2F4F3] flex items-center gap-2">
               <Search className="w-4 h-4 text-[#A9927D]" />
               Grounded Knowledge Query
@@ -528,7 +531,7 @@ export const KnowledgeRagView: React.FC<KnowledgeRagViewProps> = ({
                         key={doc.documentId}
                         type="button"
                         onClick={() => toggleDocSelection(doc.documentId)}
-                        className={`px-2.5 py-1 rounded text-[11px] border transition-colors cursor-pointer ${
+                        className={`ff-press px-3 py-1.5 rounded-xl text-[11px] border transition-colors cursor-pointer ${
                           active
                             ? 'bg-[#49111C]/60 border-[#7A2334] text-[#F2F4F3] font-medium'
                             : 'bg-[#0A0908] border-[#5E503F]/55 text-[#A9927D] hover:border-[#A9927D] hover:text-[#F2F4F3]'
@@ -554,12 +557,12 @@ export const KnowledgeRagView: React.FC<KnowledgeRagViewProps> = ({
                 value={queryText}
                 onChange={(e) => setQueryText(e.target.value)}
                 placeholder="Ask about BMS thermal bounds, inverter fault codes, or uploaded manual specs..."
-                className="flex-1 min-w-0 bg-[#0A0908] border border-[#5E503F]/60 rounded-md px-3.5 py-2.5 text-sm text-[#F2F4F3] placeholder:text-[#8A7A68] focus:outline-none focus:border-[#A9927D]"
+                className="flex-1 min-w-0 min-h-[44px] bg-[#0A0908] border border-[#5E503F]/60 rounded-xl px-3.5 py-2.5 text-sm text-[#F2F4F3] placeholder:text-[#8A7A68] focus:outline-none focus:border-[#A9927D]"
               />
               <button
                 type="submit"
                 disabled={queryLoading}
-                className="ff-btn-primary px-5 py-2.5 text-xs whitespace-nowrap disabled:opacity-50 cursor-pointer"
+                className="ff-btn-primary ff-press min-h-[44px] rounded-xl px-5 py-2.5 text-xs whitespace-nowrap disabled:opacity-50 cursor-pointer"
               >
                 {queryLoading ? 'Searching Vectors...' : 'Search & Ground'}
               </button>
@@ -575,7 +578,7 @@ export const KnowledgeRagView: React.FC<KnowledgeRagViewProps> = ({
                     key={q}
                     type="button"
                     onClick={() => runQuery(q)}
-                    className="text-left text-xs px-3 py-1.5 rounded bg-[#0A0908] border border-[#5E503F]/55 text-[#A9927D] hover:border-[#A9927D] hover:text-[#F2F4F3] transition-colors cursor-pointer"
+                    className="ff-press text-left text-xs min-h-[40px] px-3.5 py-2 rounded-xl bg-[#0A0908] border border-[#5E503F]/55 text-[#A9927D] hover:border-[#A9927D] hover:text-[#F2F4F3] transition-colors cursor-pointer"
                   >
                     {q}
                   </button>
@@ -584,7 +587,7 @@ export const KnowledgeRagView: React.FC<KnowledgeRagViewProps> = ({
             </div>
 
             {queryError && (
-              <div className="p-3 rounded-md bg-[#49111C]/35 border border-[#C84B59]/50 text-xs text-[#F2F4F3] flex items-start gap-2">
+              <div className="p-3.5 rounded-xl bg-[#49111C]/35 border border-[#C84B59]/50 text-xs text-[#F2F4F3] flex items-start gap-2">
                 <AlertCircle className="w-4 h-4 text-[#E07A86] shrink-0 mt-0.5" />
                 <span>{queryError}</span>
               </div>
@@ -593,7 +596,7 @@ export const KnowledgeRagView: React.FC<KnowledgeRagViewProps> = ({
 
           {/* PHASE 8 STRUCTURED ANSWER OUTPUT */}
           {p8Result && (
-            <div className="ff-panel rounded-lg p-5 space-y-5">
+            <div className="ff-panel rounded-2xl p-5 space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#5E503F]/50">
                 <div className="flex flex-wrap items-center gap-2">
                   <StatusBadge
@@ -631,14 +634,14 @@ export const KnowledgeRagView: React.FC<KnowledgeRagViewProps> = ({
               </div>
 
               {p8Result.missingDocumentWarning && (
-                <div className="p-3.5 rounded-md bg-[#C68B45]/10 border border-[#C68B45]/45 flex items-start gap-2.5 text-xs text-[#F2F4F3]">
+                <div className="p-3.5 rounded-xl bg-[#C68B45]/10 border border-[#C68B45]/45 flex items-start gap-2.5 text-xs text-[#F2F4F3]">
                   <AlertTriangle className="w-4 h-4 text-[#C68B45] shrink-0 mt-0.5" />
                   <span>{p8Result.missingDocumentWarning}</span>
                 </div>
               )}
 
               {p8Result.aiErrorNotice && (
-                <div className="p-3 rounded-md bg-[#181412] border border-[#5E503F]/55 text-xs text-[#A9927D]">
+                <div className="p-3 rounded-xl bg-[#181412] border border-[#5E503F]/55 text-xs text-[#A9927D]">
                   {p8Result.aiErrorNotice}
                 </div>
               )}
@@ -646,7 +649,7 @@ export const KnowledgeRagView: React.FC<KnowledgeRagViewProps> = ({
               <p className="text-sm text-[#F2F4F3] leading-relaxed">{p8Result.answer}</p>
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                <div className="p-3.5 rounded-md bg-[#0A0908] border border-[#5E503F]/50">
+                <div className="p-3.5 rounded-xl bg-[#0A0908] border border-[#5E503F]/50">
                   <h4 className="font-mono-tabular text-[11px] uppercase text-[#6B9E78] font-semibold">
                     1. Documented Information
                   </h4>
@@ -661,7 +664,7 @@ export const KnowledgeRagView: React.FC<KnowledgeRagViewProps> = ({
                   )}
                 </div>
 
-                <div className="p-3.5 rounded-md bg-[#0A0908] border border-[#5E503F]/50">
+                <div className="p-3.5 rounded-xl bg-[#0A0908] border border-[#5E503F]/50">
                   <h4 className="font-mono-tabular text-[11px] uppercase text-[#A9927D] font-semibold">
                     2. AI Interpretation
                   </h4>
@@ -676,7 +679,7 @@ export const KnowledgeRagView: React.FC<KnowledgeRagViewProps> = ({
                   )}
                 </div>
 
-                <div className="p-3.5 rounded-md bg-[#49111C]/25 border border-[#C84B59]/45">
+                <div className="p-3.5 rounded-xl bg-[#49111C]/25 border border-[#C84B59]/45">
                   <h4 className="font-mono-tabular text-[11px] uppercase text-[#E07A86] font-semibold">
                     3. Insufficient Evidence
                   </h4>
@@ -702,7 +705,7 @@ export const KnowledgeRagView: React.FC<KnowledgeRagViewProps> = ({
                   {p8Result.citations.map((c, idx) => (
                     <div
                       key={idx}
-                      className="p-3.5 rounded-md bg-[#0A0908] border border-[#5E503F]/50 space-y-1.5"
+                      className="p-3.5 rounded-xl bg-[#0A0908] border border-[#5E503F]/50 space-y-1.5"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2 font-mono-tabular text-[11px]">
                         <span className="text-[#F2F4F3] font-semibold">
@@ -726,7 +729,7 @@ export const KnowledgeRagView: React.FC<KnowledgeRagViewProps> = ({
 
           {/* LEGACY FALLBACK OUTPUT WHEN UNAUTHENTICATED */}
           {!p8Result && legacyResult && (
-            <div className="ff-panel rounded-lg p-5 space-y-5">
+            <div className="ff-panel rounded-2xl p-5 space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#5E503F]/50">
                 <StatusBadge
                   label={
@@ -745,7 +748,7 @@ export const KnowledgeRagView: React.FC<KnowledgeRagViewProps> = ({
               <p className="text-sm text-[#F2F4F3] leading-relaxed">{legacyResult.answer}</p>
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                <div className="p-3.5 rounded-md bg-[#0A0908] border border-[#5E503F]/50">
+                <div className="p-3.5 rounded-xl bg-[#0A0908] border border-[#5E503F]/50">
                   <h4 className="font-mono-tabular text-[11px] uppercase text-[#6B9E78] font-semibold">
                     1. Documented Information
                   </h4>
@@ -758,7 +761,7 @@ export const KnowledgeRagView: React.FC<KnowledgeRagViewProps> = ({
                   </ul>
                 </div>
 
-                <div className="p-3.5 rounded-md bg-[#0A0908] border border-[#5E503F]/50">
+                <div className="p-3.5 rounded-xl bg-[#0A0908] border border-[#5E503F]/50">
                   <h4 className="font-mono-tabular text-[11px] uppercase text-[#A9927D] font-semibold">
                     2. AI Interpretation
                   </h4>
@@ -771,7 +774,7 @@ export const KnowledgeRagView: React.FC<KnowledgeRagViewProps> = ({
                   </ul>
                 </div>
 
-                <div className="p-3.5 rounded-md bg-[#49111C]/25 border border-[#C84B59]/45">
+                <div className="p-3.5 rounded-xl bg-[#49111C]/25 border border-[#C84B59]/45">
                   <h4 className="font-mono-tabular text-[11px] uppercase text-[#E07A86] font-semibold">
                     3. Unavailable Information
                   </h4>
@@ -793,7 +796,7 @@ export const KnowledgeRagView: React.FC<KnowledgeRagViewProps> = ({
                   {legacyResult.chunks.map((c, idx) => (
                     <div
                       key={idx}
-                      className="p-3.5 rounded-md bg-[#0A0908] border border-[#5E503F]/50 space-y-1.5"
+                      className="p-3.5 rounded-xl bg-[#0A0908] border border-[#5E503F]/50 space-y-1.5"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2 font-mono-tabular text-[11px]">
                         <span className="text-[#F2F4F3] font-semibold">
@@ -816,7 +819,7 @@ export const KnowledgeRagView: React.FC<KnowledgeRagViewProps> = ({
 
           {/* PERSISTED QUERY HISTORY */}
           {isAuthenticated && queryHistory.length > 0 && (
-            <div className="ff-panel rounded-lg p-5 space-y-3">
+            <div className="ff-panel rounded-2xl p-5 space-y-3">
               <h3 className="font-display text-sm font-semibold text-[#F2F4F3] flex items-center gap-2">
                 <History className="w-4 h-4 text-[#A9927D]" />
                 Persisted Knowledge Query History ({queryHistory.length})
@@ -830,7 +833,7 @@ export const KnowledgeRagView: React.FC<KnowledgeRagViewProps> = ({
                       setP8Result(q);
                       setQueryText(q.queryText);
                     }}
-                    className="w-full py-2.5 text-left flex items-center justify-between gap-3 hover:bg-[#181412] px-2 -mx-2 rounded transition-colors cursor-pointer"
+                    className="w-full min-h-[44px] py-2.5 text-left flex items-center justify-between gap-3 hover:bg-[#181412] px-2.5 -mx-2 rounded-xl transition-colors cursor-pointer"
                   >
                     <div className="min-w-0">
                       <p className="text-xs font-medium text-[#F2F4F3] truncate">{q.queryText}</p>
@@ -851,7 +854,7 @@ export const KnowledgeRagView: React.FC<KnowledgeRagViewProps> = ({
 
         {/* RIGHT COLUMN: Multi-Format Upload + Indexed Document Library */}
         <div className="lg:col-span-5 space-y-6 min-w-0">
-          <form onSubmit={handleIngest} className="ff-panel rounded-lg p-5 space-y-4">
+          <form onSubmit={handleIngest} className="ff-panel rounded-2xl p-5 space-y-4">
             <h2 className="font-display text-base font-semibold text-[#F2F4F3] flex items-center gap-2">
               <Upload className="w-4 h-4 text-[#A9927D]" />
               Upload &amp; Index Technical Document
@@ -962,7 +965,7 @@ export const KnowledgeRagView: React.FC<KnowledgeRagViewProps> = ({
               </div>
             )}
 
-            <label className="block rounded-md border border-dashed border-[#5E503F]/75 bg-[#0A0908] p-3.5 text-center cursor-pointer hover:border-[#A9927D] transition-colors">
+            <label className="block rounded-xl border border-dashed border-[#5E503F]/75 bg-[#0A0908] p-4 text-center cursor-pointer hover:border-[#A9927D] transition-colors">
               <input
                 type="file"
                 accept=".txt,.md,.pdf,.docx,.csv"
@@ -989,7 +992,7 @@ export const KnowledgeRagView: React.FC<KnowledgeRagViewProps> = ({
                   value={uploadText}
                   onChange={(e) => setUploadText(e.target.value)}
                   placeholder="# Section 1: Fault Code E-719&#10;Paste OEM fault code specs or site SOP text..."
-                  className="mt-1 w-full bg-[#0A0908] border border-[#5E503F]/60 rounded-md p-2.5 font-mono-tabular text-xs text-[#F2F4F3] placeholder:text-[#8A7A68] focus:outline-none focus:border-[#A9927D]"
+                  className="mt-1 w-full bg-[#0A0908] border border-[#5E503F]/60 rounded-xl p-3 font-mono-tabular text-xs text-[#F2F4F3] placeholder:text-[#8A7A68] focus:outline-none focus:border-[#A9927D]"
                 />
               </label>
             )}
@@ -997,7 +1000,7 @@ export const KnowledgeRagView: React.FC<KnowledgeRagViewProps> = ({
             <button
               type="submit"
               disabled={uploading}
-              className="ff-btn-primary w-full px-4 py-2.5 text-xs disabled:opacity-50 cursor-pointer"
+              className="ff-btn-primary ff-press min-h-[44px] rounded-xl w-full px-4 py-2.5 text-xs disabled:opacity-50 cursor-pointer"
             >
               {uploading ? 'Extracting, Chunking & Embedding...' : 'Index Document into Knowledge Base'}
             </button>
@@ -1005,7 +1008,7 @@ export const KnowledgeRagView: React.FC<KnowledgeRagViewProps> = ({
             {uploadMsg && (
               <div className="space-y-2">
                 <div
-                  className={`p-3 rounded-md text-xs border flex items-start gap-2 ${
+                  className={`p-3 rounded-xl text-xs border flex items-start gap-2 ${
                     uploadMsg.ok
                       ? 'bg-[#6B9E78]/12 border-[#6B9E78]/45 text-[#F2F4F3]'
                       : 'bg-[#49111C]/35 border-[#C84B59]/50 text-[#F2F4F3]'
@@ -1019,7 +1022,7 @@ export const KnowledgeRagView: React.FC<KnowledgeRagViewProps> = ({
                   <span>{uploadMsg.text}</span>
                 </div>
                 {uploadMsg.warning && (
-                  <div className="p-2.5 rounded-md bg-[#C68B45]/10 border border-[#C68B45]/45 text-xs text-[#F2F4F3]">
+                  <div className="p-3 rounded-xl bg-[#C68B45]/10 border border-[#C68B45]/45 text-xs text-[#F2F4F3]">
                     {uploadMsg.warning}
                   </div>
                 )}
@@ -1028,7 +1031,7 @@ export const KnowledgeRagView: React.FC<KnowledgeRagViewProps> = ({
           </form>
 
           {/* Indexed Library */}
-          <div className="ff-panel rounded-lg p-5 space-y-3">
+          <div className="ff-panel rounded-2xl p-5 space-y-3">
             <div className="flex items-center justify-between">
               <h2 className="font-display text-base font-semibold text-[#F2F4F3] flex items-center gap-2">
                 <BookOpen className="w-4 h-4 text-[#A9927D]" />
@@ -1044,7 +1047,7 @@ export const KnowledgeRagView: React.FC<KnowledgeRagViewProps> = ({
                 {filteredP8Docs.map((d) => (
                   <div
                     key={d.documentId}
-                    className="p-3.5 rounded-md bg-[#0A0908] border border-[#5E503F]/50 space-y-2"
+                    className="p-3.5 rounded-xl bg-[#0A0908] border border-[#5E503F]/50 space-y-2"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2 font-mono-tabular text-[11px]">
                       <StatusBadge
@@ -1078,7 +1081,7 @@ export const KnowledgeRagView: React.FC<KnowledgeRagViewProps> = ({
                           type="button"
                           onClick={() => handleInspectChunks(d.documentId)}
                           disabled={loadingPreview}
-                          className="ff-btn-secondary px-2.5 py-1 text-[11px] inline-flex items-center gap-1 cursor-pointer"
+                          className="ff-btn-secondary ff-press min-h-[38px] rounded-xl px-3 py-1.5 text-[11px] inline-flex items-center gap-1 cursor-pointer"
                         >
                           <Eye className="w-3 h-3" /> Inspect Chunks
                         </button>
@@ -1086,7 +1089,7 @@ export const KnowledgeRagView: React.FC<KnowledgeRagViewProps> = ({
                           type="button"
                           onClick={() => handleReindex(d.documentId)}
                           disabled={reindexingDocId === d.documentId}
-                          className="ff-btn-secondary px-2.5 py-1 text-[11px] text-[#F2F4F3] inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                          className="ff-btn-secondary ff-press min-h-[38px] rounded-xl px-3 py-1.5 text-[11px] text-[#F2F4F3] inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
                         >
                           <RefreshCw className="w-3 h-3" />
                           {reindexingDocId === d.documentId ? 'Reindexing...' : 'Reindex Vectors'}
@@ -1101,7 +1104,7 @@ export const KnowledgeRagView: React.FC<KnowledgeRagViewProps> = ({
                 {filteredLegacyDocs.map((d) => (
                   <div
                     key={d.id}
-                    className="p-3.5 rounded-md bg-[#0A0908] border border-[#5E503F]/50 space-y-1.5"
+                    className="p-3.5 rounded-xl bg-[#0A0908] border border-[#5E503F]/50 space-y-1.5"
                   >
                     <div className="flex items-center justify-between gap-2 font-mono-tabular text-[11px]">
                       <StatusBadge
@@ -1125,7 +1128,7 @@ export const KnowledgeRagView: React.FC<KnowledgeRagViewProps> = ({
           </div>
 
           {previewDoc && (
-            <div className="ff-panel rounded-lg p-5 space-y-3">
+            <div className="ff-panel rounded-2xl p-5 space-y-3">
               <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#5E503F]/50">
                 <h3 className="font-display text-xs font-semibold text-[#F2F4F3] truncate">
                   Indexed Chunks: {previewDoc.document.title} ({previewDoc.chunks.length})
@@ -1142,7 +1145,7 @@ export const KnowledgeRagView: React.FC<KnowledgeRagViewProps> = ({
                 {previewDoc.chunks.map((c) => (
                   <div
                     key={c.chunkId}
-                    className="p-2.5 rounded bg-[#0A0908] border border-[#5E503F]/50 text-xs space-y-1"
+                    className="p-3 rounded-xl bg-[#0A0908] border border-[#5E503F]/50 text-xs space-y-1"
                   >
                     <div className="flex items-center justify-between font-mono-tabular text-[10px] text-[#A9927D]">
                       <span>

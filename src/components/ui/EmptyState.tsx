@@ -16,9 +16,9 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
   className = '',
 }) => (
   <div
-    className={`ff-panel rounded-lg p-8 text-center flex flex-col items-center justify-center gap-3 ${className}`}
+    className={`ff-panel rounded-2xl p-6 sm:p-8 text-center flex flex-col items-center justify-center gap-3 ${className}`}
   >
-    <div className="w-10 h-10 rounded-lg border border-[#5E503F]/60 bg-[#181412] flex items-center justify-center text-[#A9927D]">
+    <div className="w-11 h-11 rounded-xl border border-[#5E503F]/60 bg-[#181412] flex items-center justify-center text-[#A9927D]">
       <Icon className="w-5 h-5" />
     </div>
     <div className="space-y-1 max-w-md">

@@ -28,6 +28,7 @@ import {
   runFiveAgentOrchestrator,
   seedHackathonDemoData,
 } from '../lib/apiClient';
+import { ConfirmDialog } from './ui/ConfirmDialog';
 import { StatusBadge } from './ui/StatusBadge';
 
 interface Phase7OrchestratorDemoPanelProps {
@@ -304,7 +305,7 @@ export const Phase7OrchestratorDemoPanel: React.FC<Phase7OrchestratorDemoPanelPr
           ].map((item) => (
             <div
               key={item.label}
-              className="p-3 bg-[#0A0908] border border-[#5E503F]/50 rounded-md"
+              className="p-3 bg-[#0A0908] border border-[#5E503F]/50 rounded-xl"
             >
               <p className="text-[11px] text-[#A9927D] truncate">{item.label}</p>
               <p className={`mt-1.5 font-mono-tabular text-xl font-semibold ${item.tone}`}>
@@ -348,7 +349,7 @@ export const Phase7OrchestratorDemoPanel: React.FC<Phase7OrchestratorDemoPanelPr
                   setTargetEqId(e.target.value);
                   onSelectEquipmentId?.(e.target.value);
                 }}
-                className="flex-1 bg-[#0A0908] border border-[#5E503F]/70 rounded-md px-3 py-2 text-xs text-[#F2F4F3] font-mono-tabular focus:outline-none focus:border-[#A9927D]"
+                className="flex-1 min-h-[42px] bg-[#0A0908] border border-[#5E503F]/70 rounded-xl px-3 py-2 text-xs text-[#F2F4F3] font-mono-tabular focus:outline-none focus:border-[#A9927D]"
               >
                 {savedEquipment.length === 0 ? (
                   <option value="">No registered equipment yet — Seed Demo or Register below</option>
@@ -365,7 +366,7 @@ export const Phase7OrchestratorDemoPanel: React.FC<Phase7OrchestratorDemoPanelPr
                 type="button"
                 disabled={!targetEqId || orchRunning}
                 onClick={handleRunOrchestrator}
-                className="ff-btn-primary px-4 py-2 text-xs inline-flex items-center justify-center gap-1.5 whitespace-nowrap disabled:opacity-50"
+                className="ff-btn-primary min-h-[42px] px-4 py-2 text-xs inline-flex items-center justify-center gap-1.5 whitespace-nowrap disabled:opacity-50"
               >
                 {orchRunning ? (
                   <>
@@ -413,14 +414,14 @@ export const Phase7OrchestratorDemoPanel: React.FC<Phase7OrchestratorDemoPanelPr
           </div>
 
           {orchError && (
-            <div className="p-3 bg-[#49111C]/40 border border-[#C84B59]/55 rounded-md text-xs text-[#E07A86] flex items-start gap-2">
+            <div className="p-3 bg-[#49111C]/40 border border-[#C84B59]/55 rounded-xl text-xs text-[#E07A86] flex items-start gap-2">
               <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
               <span>{orchError}</span>
             </div>
           )}
 
           {orchResult && (
-            <div className="p-4 bg-[#0A0908] border border-[#5E503F]/60 rounded-md space-y-3">
+            <div className="p-4 bg-[#0A0908] border border-[#5E503F]/60 rounded-2xl space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   {orchResult.overallStatus === 'WAITING_FOR_APPROVAL' ? (
@@ -445,7 +446,7 @@ export const Phase7OrchestratorDemoPanel: React.FC<Phase7OrchestratorDemoPanelPr
                 {orchResult.stages.map((st) => (
                   <div
                     key={st.stageOrder}
-                    className="p-2.5 bg-[#12100E] border border-[#5E503F]/50 rounded flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                    className="p-2.5 bg-[#12100E] border border-[#5E503F]/50 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-2"
                   >
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
@@ -526,50 +527,26 @@ export const Phase7OrchestratorDemoPanel: React.FC<Phase7OrchestratorDemoPanelPr
               type="button"
               disabled={demoBusy}
               onClick={handleSeedDemo}
-              className="ff-btn-primary px-3.5 py-2 text-xs inline-flex items-center gap-1.5 disabled:opacity-50"
+              className="ff-btn-primary min-h-[42px] px-3.5 py-2 text-xs inline-flex items-center gap-1.5 disabled:opacity-50"
             >
               <Activity className="w-3.5 h-3.5" />
               {demoBusy ? 'Working...' : 'Load Simulated Demo Dataset'}
             </button>
 
-            {!confirmResetOpen ? (
-              <button
-                type="button"
-                disabled={demoBusy}
-                onClick={() => setConfirmResetOpen(true)}
-                className="ff-btn-secondary px-3 py-2 text-xs inline-flex items-center gap-1.5 disabled:opacity-50 hover:text-[#E07A86] hover:border-[#C84B59]/60"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                Reset Demo Data Only
-              </button>
-            ) : (
-              <div className="w-full p-3 bg-[#49111C]/35 border border-[#C84B59]/55 rounded-md flex flex-wrap items-center justify-between gap-2">
-                <span className="text-[11px] text-[#F2F4F3]">
-                  Delete only <span className="font-mono-tabular">demo_*</span> simulated records? Real data is preserved.
-                </span>
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={handleResetDemo}
-                    className="px-2.5 py-1 rounded bg-[#C84B59] text-[#F2F4F3] font-display text-[11px] font-semibold cursor-pointer"
-                  >
-                    Confirm Reset
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setConfirmResetOpen(false)}
-                    className="px-2.5 py-1 rounded bg-[#12100E] border border-[#5E503F]/60 text-[11px] text-[#A9927D] cursor-pointer"
-                  >
-                    Cancel
-                  </button>
-                </div>
-              </div>
-            )}
+            <button
+              type="button"
+              disabled={demoBusy}
+              onClick={() => setConfirmResetOpen(true)}
+              className="ff-btn-secondary min-h-[42px] px-3 py-2 text-xs inline-flex items-center gap-1.5 disabled:opacity-50 hover:text-[#E07A86] hover:border-[#C84B59]/60"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              Reset Demo Data Only
+            </button>
           </div>
 
           {demoNotice && (
             <div
-              className={`p-3 text-xs rounded-md border flex items-start gap-2 ${
+              className={`p-3 text-xs rounded-xl border flex items-start gap-2 ${
                 demoNotice.ok
                   ? 'bg-[#6B9E78]/10 border-[#6B9E78]/45 text-[#6B9E78]'
                   : 'bg-[#49111C]/40 border-[#C84B59]/55 text-[#E07A86]'
@@ -595,7 +572,7 @@ export const Phase7OrchestratorDemoPanel: React.FC<Phase7OrchestratorDemoPanelPr
                   key={item.step}
                   type="button"
                   onClick={() => onNavigate(item.target)}
-                  className="px-2.5 py-2 bg-[#0A0908] border border-[#5E503F]/50 rounded hover:border-[#A9927D] text-left flex items-center justify-between gap-2 transition-colors cursor-pointer"
+                  className="ff-press min-h-[40px] px-2.5 py-2 bg-[#0A0908] border border-[#5E503F]/50 rounded-xl hover:border-[#A9927D] text-left flex items-center justify-between gap-2 transition-colors cursor-pointer"
                 >
                   <span className="text-[11px] text-[#F2F4F3] truncate">
                     <span className="font-mono-tabular text-[#A9927D] mr-1.5">{item.step}</span>
@@ -608,6 +585,17 @@ export const Phase7OrchestratorDemoPanel: React.FC<Phase7OrchestratorDemoPanelPr
           </div>
         </div>
       </div>
+
+      <ConfirmDialog
+        open={confirmResetOpen}
+        onCancel={() => setConfirmResetOpen(false)}
+        onConfirm={handleResetDemo}
+        title="Reset Simulated Demo Data Only?"
+        description="This removes only demo_-prefixed simulated equipment, telemetry, and demo work orders from Firestore. All real registered assets, user records, and immutable maintenance audit logs are preserved."
+        confirmLabel="Confirm Reset"
+        tone="danger"
+        busy={demoBusy}
+      />
     </div>
   );
 };

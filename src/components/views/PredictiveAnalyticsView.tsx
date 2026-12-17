@@ -33,6 +33,7 @@ interface PredictiveAnalyticsViewProps {
   onSignIn: () => Promise<void>;
   onOpenReportInCentre: (reportId: string) => void;
   onJumpToReportsCentre: () => void;
+  onBack?: () => void;
 }
 
 export const PredictiveAnalyticsView: React.FC<PredictiveAnalyticsViewProps> = ({
@@ -41,6 +42,7 @@ export const PredictiveAnalyticsView: React.FC<PredictiveAnalyticsViewProps> = (
   onSignIn,
   onOpenReportInCentre,
   onJumpToReportsCentre,
+  onBack,
 }) => {
   const { pushToast } = useToast();
   const [selectedEqId, setSelectedEqId] = useState<string>(savedEquipment[0]?.equipmentId || '');
@@ -110,6 +112,7 @@ export const PredictiveAnalyticsView: React.FC<PredictiveAnalyticsViewProps> = (
   return (
     <div className="space-y-6">
       <PageHeader
+        onBack={onBack}
         eyebrow="Phase 9 & 10 · Health Scoring, Trends & Predictive Forecasting"
         title="Predictive Analytics & Fleet Intelligence"
         description="Transparent statistical drift detection, OEM spec compliance scoring, and AI-grounded maintenance forecasting."
@@ -120,7 +123,7 @@ export const PredictiveAnalyticsView: React.FC<PredictiveAnalyticsViewProps> = (
                 aria-label="Select equipment for analytics"
                 value={selectedEqId}
                 onChange={(e) => setSelectedEqId(e.target.value)}
-                className="min-h-[40px] rounded-md bg-[#0A0908] border border-[#5E503F]/60 px-3 py-1.5 text-xs font-mono-tabular text-[#F2F4F3] focus:outline-none focus:border-[#A9927D]"
+                className="w-full sm:w-auto min-h-[42px] rounded-xl bg-[#0A0908] border border-[#5E503F]/60 px-3 py-2 text-xs font-mono-tabular text-[#F2F4F3] focus:outline-none focus:border-[#A9927D]"
               >
                 {savedEquipment.map((eq) => (
                   <option key={eq.equipmentId} value={eq.equipmentId}>
@@ -132,7 +135,7 @@ export const PredictiveAnalyticsView: React.FC<PredictiveAnalyticsViewProps> = (
                 aria-label="Analytics time window"
                 value={windowRange}
                 onChange={(e) => setWindowRange(e.target.value as AnalyticsTimeWindow)}
-                className="min-h-[40px] rounded-md bg-[#0A0908] border border-[#5E503F]/60 px-3 py-1.5 text-xs font-mono-tabular text-[#A9927D] focus:outline-none focus:border-[#A9927D]"
+                className="w-full sm:w-auto min-h-[42px] rounded-xl bg-[#0A0908] border border-[#5E503F]/60 px-3 py-2 text-xs font-mono-tabular text-[#A9927D] focus:outline-none focus:border-[#A9927D]"
               >
                 <option value="24h">24h Window</option>
                 <option value="7d">7d Window</option>
@@ -142,7 +145,7 @@ export const PredictiveAnalyticsView: React.FC<PredictiveAnalyticsViewProps> = (
                 type="button"
                 onClick={handleAssessNow}
                 disabled={assessBusy || !selectedEqId}
-                className="ff-btn-primary min-h-[40px] px-4 py-2 text-xs inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                className="ff-btn-primary ff-press min-h-[42px] rounded-xl px-4 py-2 text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
               >
                 <Sparkles className="w-3.5 h-3.5" />
                 {assessBusy ? 'Assessing...' : 'Run Health Assessment'}
@@ -153,8 +156,8 @@ export const PredictiveAnalyticsView: React.FC<PredictiveAnalyticsViewProps> = (
       />
 
       {!isAuthenticated ? (
-        <div className="ff-panel rounded-lg p-8 text-center space-y-3">
-          <div className="w-11 h-11 rounded-lg bg-[#181412] border border-[#5E503F]/60 flex items-center justify-center mx-auto">
+        <div className="ff-panel rounded-2xl p-8 text-center space-y-3">
+          <div className="w-11 h-11 rounded-xl bg-[#181412] border border-[#5E503F]/60 flex items-center justify-center mx-auto">
             <BarChart3 className="w-5 h-5 text-[#A9927D]" />
           </div>
           <h2 className="font-display text-lg font-semibold text-[#F2F4F3]">
@@ -167,7 +170,7 @@ export const PredictiveAnalyticsView: React.FC<PredictiveAnalyticsViewProps> = (
           <button
             type="button"
             onClick={onSignIn}
-            className="ff-btn-primary min-h-[44px] px-5 py-2 text-xs cursor-pointer"
+            className="ff-btn-primary ff-press min-h-[44px] rounded-xl px-5 py-2 text-xs cursor-pointer"
           >
             Sign in with Google
           </button>
@@ -210,13 +213,13 @@ export const PredictiveAnalyticsView: React.FC<PredictiveAnalyticsViewProps> = (
           ) : null}
 
           {loading && !bundle ? (
-            <div className="ff-panel rounded-lg p-6 space-y-4">
+            <div className="ff-panel rounded-2xl p-6 space-y-4">
               <SkeletonBlock className="h-6 w-64" />
               <SkeletonBlock className="h-44 w-full" />
             </div>
           ) : bundle ? (
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-              <div className="lg:col-span-5 ff-panel rounded-lg p-5 space-y-3">
+              <div className="lg:col-span-5 ff-panel rounded-2xl p-5 space-y-3">
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-mono-tabular text-[11px] uppercase tracking-wider text-[#A9927D]">
                     Equipment Health Assessment
@@ -246,7 +249,7 @@ export const PredictiveAnalyticsView: React.FC<PredictiveAnalyticsViewProps> = (
                   </p>
                   <p className="text-[#F2F4F3] leading-relaxed">{bundle.predictiveInsight.summary}</p>
                   {bundle.predictiveInsight.aiExplanationText && (
-                    <p className="p-2.5 rounded bg-[#0A0908] border border-[#5E503F]/50 text-[11px] text-[#A9927D] leading-relaxed">
+                    <p className="p-3 rounded-xl bg-[#0A0908] border border-[#5E503F]/50 text-[11px] text-[#A9927D] leading-relaxed">
                       {bundle.predictiveInsight.aiExplanationText}
                     </p>
                   )}
@@ -271,12 +274,12 @@ export const PredictiveAnalyticsView: React.FC<PredictiveAnalyticsViewProps> = (
                   />
                 ))}
                 {bundle.analytics.metricStats.length === 0 && (
-                  <div className="ff-panel rounded-lg p-6 flex items-center justify-between text-xs text-[#A9927D]">
+                  <div className="ff-panel rounded-2xl p-6 flex flex-wrap items-center justify-between gap-3 text-xs text-[#A9927D]">
                     <span>No telemetry points stored in the {windowRange} window for this asset.</span>
                     <button
                       type="button"
                       onClick={loadAnalytics}
-                      className="ff-btn-secondary px-3 py-1.5 inline-flex items-center gap-1 cursor-pointer"
+                      className="ff-btn-secondary ff-press min-h-[40px] rounded-xl px-3.5 py-2 inline-flex items-center gap-1.5 cursor-pointer"
                     >
                       <RefreshCw className="w-3.5 h-3.5" /> Retry
                     </button>

@@ -78,6 +78,7 @@ interface MonitoringTwinViewProps {
   onResetSim: () => void;
   onManualTelemetrySubmit: (assetId: string, point: TelemetryPoint) => Promise<void>;
   onInvestigateWithAgent: (assetId: string, componentId: string) => void;
+  onBack?: () => void;
 }
 
 const DEFAULT_ESP32_PAYLOAD = JSON.stringify(
@@ -191,6 +192,7 @@ export const MonitoringTwinView: React.FC<MonitoringTwinViewProps> = ({
   onResetSim,
   onManualTelemetrySubmit,
   onInvestigateWithAgent,
+  onBack,
 }) => {
   const [viewMode, setViewMode] = useState<'twin' | 'telemetry'>(initialViewMode);
   const [sourceTab, setSourceTab] = useState<'simulator' | 'manual' | 'esp32'>('simulator');
@@ -699,7 +701,7 @@ export const MonitoringTwinView: React.FC<MonitoringTwinViewProps> = ({
 
           return (
             <>
-              <div className="ff-panel rounded-lg p-5">
+              <div className="ff-panel rounded-2xl p-5">
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-mono-tabular text-[11px] uppercase tracking-wider text-[#A9927D]">
                     {twinState ? `Synced Twin Component (${twinState.equipmentType})` : 'Selected 3D Component'}
@@ -746,7 +748,7 @@ export const MonitoringTwinView: React.FC<MonitoringTwinViewProps> = ({
                 </div>
 
                 {twinState && twinState.activeFaults.length > 0 && (
-                  <div className="mt-4 rounded-md p-3 bg-[#49111C]/45 border border-[#C84B59]/55 space-y-1">
+                  <div className="mt-4 rounded-xl p-3 bg-[#49111C]/45 border border-[#C84B59]/55 space-y-1">
                     <p className="font-mono-tabular text-[11px] uppercase text-[#E07A86] font-semibold">
                       Active Synchronized Fault ({twinState.activeFaultsCount})
                     </p>
@@ -760,7 +762,7 @@ export const MonitoringTwinView: React.FC<MonitoringTwinViewProps> = ({
                 )}
 
                 {!twinState && componentAnomalies.length > 0 && (
-                  <div className="mt-4 rounded-md p-3 bg-[#49111C]/45 border border-[#C84B59]/55 space-y-1">
+                  <div className="mt-4 rounded-xl p-3 bg-[#49111C]/45 border border-[#C84B59]/55 space-y-1">
                     <p className="font-mono-tabular text-[11px] uppercase text-[#E07A86] font-semibold">
                       Active Component Anomaly
                     </p>
@@ -776,7 +778,7 @@ export const MonitoringTwinView: React.FC<MonitoringTwinViewProps> = ({
                 <button
                   type="button"
                   onClick={() => onInvestigateWithAgent(asset.id, activeComp.id)}
-                  className="ff-btn-primary mt-5 w-full px-4 py-2.5 text-xs inline-flex items-center justify-center gap-2 cursor-pointer"
+                  className="ff-btn-primary ff-press min-h-[44px] rounded-xl mt-5 w-full px-4 py-2.5 text-xs inline-flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <Cpu className="w-4 h-4" />
                   Investigate Component with AI Agent
@@ -784,7 +786,7 @@ export const MonitoringTwinView: React.FC<MonitoringTwinViewProps> = ({
               </div>
 
               {/* Component Quick Selector List */}
-              <div className="ff-panel rounded-lg p-4">
+              <div className="ff-panel rounded-2xl p-4">
                 <p className="font-mono-tabular text-[11px] uppercase tracking-wider text-[#A9927D] mb-2.5">
                   Addressable Sub-Components ({activeTwinComponents.length})
                 </p>
@@ -794,7 +796,7 @@ export const MonitoringTwinView: React.FC<MonitoringTwinViewProps> = ({
                       key={comp.id}
                       type="button"
                       onClick={() => onSelectComponent(comp.id)}
-                      className={`w-full rounded-md px-3 py-2 text-left flex items-center justify-between gap-2 text-xs border transition-colors cursor-pointer ${
+                      className={`ff-press w-full min-h-[40px] rounded-xl px-3 py-2 text-left flex items-center justify-between gap-2 text-xs border transition-colors cursor-pointer ${
                         comp.id === activeComp.id
                           ? 'bg-[#49111C]/35 border-[#7A2334] text-[#F2F4F3]'
                           : 'bg-[#0A0908] border-[#5E503F]/50 text-[#A9927D] hover:border-[#A9927D] hover:text-[#F2F4F3]'
@@ -828,9 +830,9 @@ export const MonitoringTwinView: React.FC<MonitoringTwinViewProps> = ({
   const telemetryControlAndStoreSection = (
     <>
       {/* Data Source & Scenario Control Bar */}
-      <div className="ff-panel rounded-lg p-5 space-y-5">
+      <div className="ff-panel rounded-2xl p-5 space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[#5E503F]/45">
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar max-w-full pb-1 sm:pb-0">
             {[
               { id: 'simulator' as const, label: 'Physics Simulator (SIMULATED)', icon: Sliders },
               { id: 'manual' as const, label: 'Manual Inspection (MANUAL ENTRY)', icon: Activity },
@@ -842,7 +844,7 @@ export const MonitoringTwinView: React.FC<MonitoringTwinViewProps> = ({
                   key={t.id}
                   type="button"
                   onClick={() => setSourceTab(t.id)}
-                  className={`rounded-md px-3.5 py-2 text-xs font-medium inline-flex items-center gap-1.5 border transition-colors whitespace-nowrap cursor-pointer ${
+                  className={`ff-press min-h-[42px] rounded-xl px-3.5 py-2 text-xs font-medium inline-flex items-center gap-1.5 border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     sourceTab === t.id
                       ? 'bg-[#49111C] text-[#F2F4F3] border-[#7A2334] font-semibold'
                       : 'bg-[#0A0908] text-[#A9927D] border-[#5E503F]/60 hover:border-[#A9927D] hover:text-[#F2F4F3]'
@@ -856,11 +858,11 @@ export const MonitoringTwinView: React.FC<MonitoringTwinViewProps> = ({
           </div>
 
           {sourceTab === 'simulator' && (
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={onToggleSim}
-                className="ff-btn-secondary px-3 py-1.5 text-xs inline-flex items-center gap-1.5 cursor-pointer"
+                className="ff-btn-secondary ff-press min-h-[40px] rounded-xl px-3.5 py-1.5 text-xs inline-flex items-center gap-1.5 cursor-pointer"
               >
                 {simRunning ? (
                   <Pause className="w-3.5 h-3.5 text-[#C68B45]" />
@@ -872,7 +874,7 @@ export const MonitoringTwinView: React.FC<MonitoringTwinViewProps> = ({
               <button
                 type="button"
                 onClick={onResetSim}
-                className="ff-btn-secondary px-3 py-1.5 text-xs inline-flex items-center gap-1.5 cursor-pointer"
+                className="ff-btn-secondary ff-press min-h-[40px] rounded-xl px-3.5 py-1.5 text-xs inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
                 Reset Normal
@@ -890,7 +892,7 @@ export const MonitoringTwinView: React.FC<MonitoringTwinViewProps> = ({
                   key={sc.id}
                   type="button"
                   onClick={() => onSelectScenario(sc.id)}
-                  className={`rounded-md p-3.5 text-left border transition-colors cursor-pointer ${
+                  className={`ff-press rounded-xl p-3.5 text-left border transition-colors cursor-pointer ${
                     activeScenario === sc.id
                       ? 'bg-[#49111C]/35 border-[#7A2334] text-[#F2F4F3]'
                       : 'bg-[#0A0908] border-[#5E503F]/50 text-[#A9927D] hover:border-[#A9927D]'
@@ -939,7 +941,7 @@ export const MonitoringTwinView: React.FC<MonitoringTwinViewProps> = ({
                     step="0.1"
                     value={field.val}
                     onChange={(e) => field.set(e.target.value)}
-                    className="mt-1 w-full rounded-md bg-[#0A0908] border border-[#5E503F]/60 px-2.5 py-2 font-mono-tabular text-xs text-[#F2F4F3] focus:outline-none focus:border-[#A9927D]"
+                    className="mt-1 w-full min-h-[42px] rounded-xl bg-[#0A0908] border border-[#5E503F]/60 px-3 py-2 font-mono-tabular text-xs text-[#F2F4F3] focus:outline-none focus:border-[#A9927D]"
                   />
                 </label>
               ))}
@@ -950,11 +952,11 @@ export const MonitoringTwinView: React.FC<MonitoringTwinViewProps> = ({
                 placeholder="Optional technician note (e.g. 'Observed from exterior HMI screen')..."
                 value={manualNotes}
                 onChange={(e) => setManualNotes(e.target.value)}
-                className="flex-1 rounded-md bg-[#0A0908] border border-[#5E503F]/60 px-3 py-2 text-xs text-[#F2F4F3] placeholder:text-[#8A7A68] focus:outline-none focus:border-[#A9927D]"
+                className="flex-1 min-h-[42px] rounded-xl bg-[#0A0908] border border-[#5E503F]/60 px-3.5 py-2 text-xs text-[#F2F4F3] placeholder:text-[#8A7A68] focus:outline-none focus:border-[#A9927D]"
               />
               <button
                 type="submit"
-                className="ff-btn-primary px-5 py-2 text-xs whitespace-nowrap cursor-pointer"
+                className="ff-btn-primary ff-press min-h-[42px] rounded-xl px-5 py-2 text-xs whitespace-nowrap cursor-pointer"
               >
                 Record Manual Snapshot
               </button>
@@ -974,7 +976,7 @@ export const MonitoringTwinView: React.FC<MonitoringTwinViewProps> = ({
         {/* TAB 3: ESP32 JSON INGESTION TESTER */}
         {sourceTab === 'esp32' && (
           <div className="space-y-3">
-            <div className="rounded-md p-3 bg-[#181412] border border-[#C68B45]/45 text-xs text-[#F2F4F3]">
+            <div className="rounded-xl p-3 bg-[#181412] border border-[#C68B45]/45 text-xs text-[#F2F4F3]">
               <strong className="text-[#C68B45]">Hardware Transparency Notice:</strong> No physical ESP32 microcontroller is connected in this browser session. This tester validates an ESP32-compatible JSON telemetry contract against{' '}
               <code className="font-mono-tabular text-[#A9927D]">POST /api/telemetry/esp32-ingest</code> and tags accepted records as{' '}
               <code className="font-mono-tabular text-[#A9927D]">INGESTED PAYLOAD</code>.
@@ -983,24 +985,24 @@ export const MonitoringTwinView: React.FC<MonitoringTwinViewProps> = ({
               rows={9}
               value={espJson}
               onChange={(e) => setEspJson(e.target.value)}
-              className="w-full rounded-md bg-[#0A0908] border border-[#5E503F]/60 p-3 font-mono-tabular text-xs text-[#F2F4F3] focus:outline-none focus:border-[#A9927D]"
+              className="w-full rounded-xl bg-[#0A0908] border border-[#5E503F]/60 p-3 font-mono-tabular text-xs text-[#F2F4F3] focus:outline-none focus:border-[#A9927D]"
             />
             <div className="flex flex-wrap items-center justify-between gap-3">
               <button
                 type="button"
                 disabled={espLoading}
                 onClick={handleEsp32Test}
-                className="ff-btn-primary px-5 py-2.5 text-xs inline-flex items-center gap-2 disabled:opacity-50 cursor-pointer"
+                className="ff-btn-primary ff-press min-h-[42px] rounded-xl px-5 py-2.5 text-xs inline-flex items-center gap-2 disabled:opacity-50 cursor-pointer"
               >
                 <Send className="w-3.5 h-3.5" />
                 {espLoading ? 'Validating Payload...' : 'Validate & Ingest JSON Payload'}
               </button>
               {espStatus && (
                 <p
-                  className={`rounded font-mono-tabular text-xs ${
+                  className={`rounded-xl font-mono-tabular text-xs ${
                     espStatus.ok
                       ? 'text-[#6B9E78]'
-                      : 'text-[#E07A86] bg-[#49111C]/45 border border-[#C84B59]/55 px-2.5 py-1'
+                      : 'text-[#E07A86] bg-[#49111C]/45 border border-[#C84B59]/55 px-3 py-1.5'
                   }`}
                 >
                   {espStatus.msg}
@@ -1012,7 +1014,7 @@ export const MonitoringTwinView: React.FC<MonitoringTwinViewProps> = ({
       </div>
 
       {/* Firestore Telemetry Engine */}
-      <div className="ff-panel rounded-lg p-5 space-y-5">
+      <div className="ff-panel rounded-2xl p-5 space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[#5E503F]/45">
           <div>
             <h2 className="font-display text-base font-semibold text-[#F2F4F3] flex items-center gap-2">
@@ -1027,14 +1029,14 @@ export const MonitoringTwinView: React.FC<MonitoringTwinViewProps> = ({
             </p>
           </div>
           {isAuthenticated && savedEquipment.length > 0 && (
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
               <select
                 value={activeFirestoreEq?.equipmentId || ''}
                 onChange={(e) => {
                   setSelectedFirestoreEqId(e.target.value);
                   setPageOffset(0);
                 }}
-                className="rounded-md bg-[#0A0908] border border-[#5E503F]/60 px-2.5 py-1.5 text-xs font-mono-tabular text-[#F2F4F3]"
+                className="min-h-[40px] rounded-xl bg-[#0A0908] border border-[#5E503F]/60 px-3 py-1.5 text-xs font-mono-tabular text-[#F2F4F3]"
               >
                 {savedEquipment.map((eq) => (
                   <option key={eq.equipmentId} value={eq.equipmentId}>
@@ -1049,7 +1051,7 @@ export const MonitoringTwinView: React.FC<MonitoringTwinViewProps> = ({
                   setSourceFilter(e.target.value as 'ALL' | 'NO_SIM' | Phase2DataSource);
                   setPageOffset(0);
                 }}
-                className="rounded-md bg-[#0A0908] border border-[#5E503F]/60 px-2 py-1.5 text-xs font-mono-tabular text-[#A9927D]"
+                className="min-h-[40px] rounded-xl bg-[#0A0908] border border-[#5E503F]/60 px-3 py-1.5 text-xs font-mono-tabular text-[#A9927D]"
               >
                 <option value="ALL">All Sources</option>
                 <option value="NO_SIM">Non-Simulated Only</option>
@@ -1064,7 +1066,7 @@ export const MonitoringTwinView: React.FC<MonitoringTwinViewProps> = ({
                   setRangeFilter(e.target.value as 'all' | '24h' | '7d');
                   setPageOffset(0);
                 }}
-                className="rounded-md bg-[#0A0908] border border-[#5E503F]/60 px-2 py-1.5 text-xs font-mono-tabular text-[#A9927D]"
+                className="min-h-[40px] rounded-xl bg-[#0A0908] border border-[#5E503F]/60 px-3 py-1.5 text-xs font-mono-tabular text-[#A9927D]"
               >
                 <option value="all">All Time</option>
                 <option value="24h">Last 24h</option>
@@ -1074,7 +1076,7 @@ export const MonitoringTwinView: React.FC<MonitoringTwinViewProps> = ({
                 type="button"
                 disabled={storedLoading || !activeFirestoreEq}
                 onClick={() => activeFirestoreEq && loadStoredTelemetry(activeFirestoreEq.equipmentId)}
-                className="ff-btn-secondary px-2.5 py-1.5 text-xs inline-flex items-center gap-1.5 cursor-pointer"
+                className="ff-btn-secondary ff-press min-h-[40px] rounded-xl px-3 py-1.5 text-xs inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${storedLoading ? 'animate-spin' : ''}`} />
                 Refresh
@@ -1084,26 +1086,26 @@ export const MonitoringTwinView: React.FC<MonitoringTwinViewProps> = ({
         </div>
 
         {!isAuthenticated ? (
-          <div className="rounded-lg py-5 px-4 border border-dashed border-[#5E503F]/60 bg-[#0A0908]/60 flex flex-wrap items-center justify-between gap-3">
+          <div className="rounded-2xl py-5 px-4 border border-dashed border-[#5E503F]/60 bg-[#0A0908]/60 flex flex-wrap items-center justify-between gap-3">
             <p className="text-xs text-[#A9927D]">
               Sign in with Google to ingest category-validated telemetry readings into Cloud Firestore, query latest freshness, and chart stored history.
             </p>
             <button
               type="button"
               onClick={onSignIn}
-              className="ff-btn-primary px-3.5 py-1.5 text-xs cursor-pointer"
+              className="ff-btn-primary ff-press min-h-[40px] rounded-xl px-4 py-1.5 text-xs cursor-pointer"
             >
               Sign in with Google
             </button>
           </div>
         ) : !activeFirestoreEq ? (
-          <div className="rounded-lg py-6 text-center border border-dashed border-[#5E503F]/60 text-xs text-[#A9927D]">
+          <div className="rounded-2xl py-6 text-center border border-dashed border-[#5E503F]/60 text-xs text-[#A9927D]">
             Register an equipment unit in Equipment Registry to enable Firestore telemetry ingestion.
           </div>
         ) : (
           <div className="space-y-5">
             {storedError && (
-              <div className="rounded-md p-3 bg-[#49111C]/45 border border-[#C84B59]/55 text-xs text-[#F2F4F3] flex items-center justify-between gap-2">
+              <div className="rounded-xl p-3 bg-[#49111C]/45 border border-[#C84B59]/55 text-xs text-[#F2F4F3] flex items-center justify-between gap-2">
                 <span>{storedError}</span>
                 <button
                   type="button"
@@ -1117,7 +1119,7 @@ export const MonitoringTwinView: React.FC<MonitoringTwinViewProps> = ({
 
             {/* Latest Valid Reading Card + Structured Ingestion Workbench */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-              <div className="lg:col-span-6 rounded-lg p-4 bg-[#0A0908] border border-[#5E503F]/55 space-y-3">
+              <div className="lg:col-span-6 rounded-2xl p-4 bg-[#0A0908] border border-[#5E503F]/55 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <span className="font-mono-tabular text-[10px] uppercase tracking-wider text-[#A9927D] block">
@@ -1173,7 +1175,7 @@ export const MonitoringTwinView: React.FC<MonitoringTwinViewProps> = ({
 
                     <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 font-mono-tabular text-xs">
                       {Object.entries(latestResponse.latest.readings || {}).map(([key, val]) => (
-                        <div key={key} className="rounded p-2 bg-[#12100E] border border-[#5E503F]/50">
+                        <div key={key} className="rounded-xl p-2.5 bg-[#12100E] border border-[#5E503F]/50">
                           <span className="text-[10px] text-[#8A7A68] block truncate">{key}</span>
                           <span className="text-[#F2F4F3] font-semibold break-all">
                             {typeof val === 'object' && val !== null ? JSON.stringify(val) : String(val)}{' '}
@@ -1205,7 +1207,7 @@ export const MonitoringTwinView: React.FC<MonitoringTwinViewProps> = ({
               {/* Phase 3 Structured Ingestion Workbench */}
               <form
                 onSubmit={handleStructuredIngest}
-                className="lg:col-span-6 rounded-lg p-4 bg-[#0A0908] border border-[#5E503F]/55 space-y-3"
+                className="lg:col-span-6 rounded-2xl p-4 bg-[#0A0908] border border-[#5E503F]/55 space-y-3"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="font-mono-tabular text-[10px] uppercase tracking-wider text-[#A9927D]">
@@ -1221,7 +1223,7 @@ export const MonitoringTwinView: React.FC<MonitoringTwinViewProps> = ({
                     <select
                       value={ingestSource}
                       onChange={(e) => setIngestSource(e.target.value as Phase2DataSource)}
-                      className="mt-1 w-full rounded bg-[#12100E] border border-[#5E503F]/60 px-2 py-1.5 text-xs font-mono-tabular text-[#F2F4F3]"
+                      className="mt-1 w-full min-h-[40px] rounded-xl bg-[#12100E] border border-[#5E503F]/60 px-2.5 py-1.5 text-xs font-mono-tabular text-[#F2F4F3]"
                     >
                       <option value="SIMULATED">SIMULATED (Demo / Isolated)</option>
                       <option value="MANUAL_ENTRY">MANUAL_ENTRY</option>
@@ -1237,7 +1239,7 @@ export const MonitoringTwinView: React.FC<MonitoringTwinViewProps> = ({
                       value={ingestEventId}
                       onChange={(e) => setIngestEventId(e.target.value)}
                       placeholder="e.g. evt-demo-001 (re-submit tests 409)"
-                      className="mt-1 w-full rounded bg-[#12100E] border border-[#5E503F]/60 px-2 py-1.5 text-xs font-mono-tabular text-[#F2F4F3]"
+                      className="mt-1 w-full min-h-[40px] rounded-xl bg-[#12100E] border border-[#5E503F]/60 px-2.5 py-1.5 text-xs font-mono-tabular text-[#F2F4F3]"
                     />
                   </label>
                 </div>
@@ -1245,13 +1247,13 @@ export const MonitoringTwinView: React.FC<MonitoringTwinViewProps> = ({
                   rows={5}
                   value={ingestJson}
                   onChange={(e) => setIngestJson(e.target.value)}
-                  className="w-full rounded bg-[#12100E] border border-[#5E503F]/60 p-2.5 font-mono-tabular text-[11px] text-[#F2F4F3]"
+                  className="w-full rounded-xl bg-[#12100E] border border-[#5E503F]/60 p-3 font-mono-tabular text-[11px] text-[#F2F4F3]"
                 />
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <button
                     type="submit"
                     disabled={ingestBusy}
-                    className="ff-btn-primary px-3.5 py-1.5 text-xs disabled:opacity-50 inline-flex items-center gap-1.5 cursor-pointer"
+                    className="ff-btn-primary ff-press min-h-[40px] rounded-xl px-4 py-1.5 text-xs disabled:opacity-50 inline-flex items-center gap-1.5 cursor-pointer"
                   >
                     <Send className="w-3.5 h-3.5" />
                     {ingestBusy ? 'Ingesting...' : 'Ingest Validated Telemetry'}
@@ -1300,7 +1302,7 @@ export const MonitoringTwinView: React.FC<MonitoringTwinViewProps> = ({
                 Loading stored telemetry from Firestore...
               </p>
             ) : storedReadings.length === 0 ? (
-              <div className="rounded-lg py-6 text-center border border-dashed border-[#5E503F]/60 text-xs text-[#A9927D]">
+              <div className="rounded-2xl py-6 text-center border border-dashed border-[#5E503F]/60 text-xs text-[#A9927D]">
                 No stored Firestore telemetry readings match the selected filters for{' '}
                 {activeFirestoreEq.equipmentName}. Use the ingestion form above to record a validated sample.
               </div>
@@ -1311,7 +1313,7 @@ export const MonitoringTwinView: React.FC<MonitoringTwinViewProps> = ({
                   {storedReadings.map((row) => (
                     <div
                       key={row.telemetryId}
-                      className="rounded-md p-3 bg-[#0A0908] border border-[#5E503F]/50 space-y-2 font-mono-tabular text-xs"
+                      className="rounded-xl p-3.5 bg-[#0A0908] border border-[#5E503F]/50 space-y-2 font-mono-tabular text-xs"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="text-[11px] text-[#A9927D]">
@@ -1418,7 +1420,7 @@ export const MonitoringTwinView: React.FC<MonitoringTwinViewProps> = ({
                         type="button"
                         disabled={pageOffset === 0 || storedLoading}
                         onClick={() => setPageOffset((prev) => Math.max(0, prev - pageLimit))}
-                        className="ff-btn-secondary px-2.5 py-1 text-xs disabled:opacity-40 inline-flex items-center gap-1 cursor-pointer"
+                        className="ff-btn-secondary ff-press min-h-[40px] rounded-xl px-3 py-1.5 text-xs disabled:opacity-40 inline-flex items-center gap-1 cursor-pointer"
                       >
                         <ChevronLeft className="w-3.5 h-3.5" /> Prev
                       </button>
@@ -1426,7 +1428,7 @@ export const MonitoringTwinView: React.FC<MonitoringTwinViewProps> = ({
                         type="button"
                         disabled={!storedPagination.hasMore || storedLoading}
                         onClick={() => setPageOffset((prev) => prev + pageLimit)}
-                        className="ff-btn-secondary px-2.5 py-1 text-xs disabled:opacity-40 inline-flex items-center gap-1 cursor-pointer"
+                        className="ff-btn-secondary ff-press min-h-[40px] rounded-xl px-3 py-1.5 text-xs disabled:opacity-40 inline-flex items-center gap-1 cursor-pointer"
                       >
                         Next <ChevronRight className="w-3.5 h-3.5" />
                       </button>
@@ -1444,17 +1446,18 @@ export const MonitoringTwinView: React.FC<MonitoringTwinViewProps> = ({
   return (
     <div className="space-y-8">
       <PageHeader
+        onBack={onBack}
         eyebrow="Module 04 · Equipment Monitoring, Predictive Analytics & 3D Digital Twin"
         title={asset.name}
         description={`${asset.assetCode} · ${asset.capacityLabel} · PROVENANCE: ${asset.provenance.replace('_', ' ').toUpperCase()}`}
         actions={
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 max-w-full">
             {/* Focus Switcher */}
-            <div className="inline-flex rounded-md bg-[#0A0908] border border-[#5E503F]/60 p-0.5">
+            <div className="inline-flex rounded-xl bg-[#0A0908] border border-[#5E503F]/60 p-1">
               <button
                 type="button"
                 onClick={() => setViewMode('twin')}
-                className={`px-3 py-1.5 rounded text-xs font-mono-tabular inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                className={`ff-press min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-mono-tabular inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
                   viewMode === 'twin'
                     ? 'bg-[#49111C] text-[#F2F4F3] font-semibold'
                     : 'text-[#A9927D] hover:text-[#F2F4F3]'
@@ -1466,7 +1469,7 @@ export const MonitoringTwinView: React.FC<MonitoringTwinViewProps> = ({
               <button
                 type="button"
                 onClick={() => setViewMode('telemetry')}
-                className={`px-3 py-1.5 rounded text-xs font-mono-tabular inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                className={`ff-press min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-mono-tabular inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
                   viewMode === 'telemetry'
                     ? 'bg-[#49111C] text-[#F2F4F3] font-semibold'
                     : 'text-[#A9927D] hover:text-[#F2F4F3]'
@@ -1478,13 +1481,13 @@ export const MonitoringTwinView: React.FC<MonitoringTwinViewProps> = ({
             </div>
 
             {/* Asset Selector Pills */}
-            <div className="flex flex-wrap items-center gap-1.5">
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar max-w-full pb-0.5 sm:pb-0">
               {assets.map((a) => (
                 <button
                   key={a.id}
                   type="button"
                   onClick={() => onSelectAsset(a.id)}
-                  className={`rounded-md px-3 py-2 text-xs font-mono-tabular border transition-colors whitespace-nowrap cursor-pointer ${
+                  className={`ff-press min-h-[40px] rounded-xl px-3.5 py-2 text-xs font-mono-tabular border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     a.id === asset.id
                       ? 'bg-[#49111C] text-[#F2F4F3] border-[#7A2334] font-semibold'
                       : 'bg-[#12100E] text-[#A9927D] border-[#5E503F]/60 hover:border-[#A9927D] hover:text-[#F2F4F3]'
@@ -1512,7 +1515,7 @@ export const MonitoringTwinView: React.FC<MonitoringTwinViewProps> = ({
 
       {/* Phase 9: Equipment Health Intelligence & Time-Window Dashboard */}
       {isAuthenticated && activeFirestoreEq && (
-        <div className="ff-panel rounded-lg p-5 space-y-6">
+        <div className="ff-panel rounded-2xl p-5 space-y-6">
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-[#5E503F]/45">
             <div>
               <p className="font-mono-tabular text-[11px] uppercase tracking-widest text-[#A9927D] flex items-center gap-1.5">
@@ -1536,7 +1539,7 @@ export const MonitoringTwinView: React.FC<MonitoringTwinViewProps> = ({
                   key={win}
                   type="button"
                   onClick={() => setAnalyticsWindow(win)}
-                  className={`rounded-md px-3 py-1.5 text-xs font-mono-tabular border uppercase cursor-pointer ${
+                  className={`ff-press min-h-[40px] rounded-xl px-3.5 py-1.5 text-xs font-mono-tabular border uppercase cursor-pointer ${
                     analyticsWindow === win
                       ? 'bg-[#49111C] text-[#F2F4F3] border-[#7A2334] font-semibold'
                       : 'bg-[#0A0908] text-[#A9927D] border-[#5E503F]/60 hover:border-[#A9927D]'
@@ -1549,7 +1552,7 @@ export const MonitoringTwinView: React.FC<MonitoringTwinViewProps> = ({
                 type="button"
                 disabled={persistBusy || !activeFirestoreEq}
                 onClick={handlePersistAssessment}
-                className="ff-btn-primary px-3.5 py-1.5 text-xs disabled:opacity-50 inline-flex items-center gap-1.5 cursor-pointer"
+                className="ff-btn-primary ff-press min-h-[40px] rounded-xl px-4 py-1.5 text-xs disabled:opacity-50 inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <FileCheck2 className="w-3.5 h-3.5" />
                 {persistBusy ? 'Persisting...' : 'Persist Assessment'}
@@ -1558,7 +1561,7 @@ export const MonitoringTwinView: React.FC<MonitoringTwinViewProps> = ({
                 type="button"
                 disabled={intelLoading || !activeFirestoreEq}
                 onClick={() => loadPhase9Intelligence(activeFirestoreEq.equipmentId)}
-                className="ff-btn-secondary px-2.5 py-1.5 text-xs inline-flex items-center gap-1 cursor-pointer"
+                className="ff-btn-secondary ff-press min-h-[40px] rounded-xl px-3 py-1.5 text-xs inline-flex items-center gap-1 cursor-pointer"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${intelLoading ? 'animate-spin' : ''}`} />
                 Sync
@@ -1567,14 +1570,14 @@ export const MonitoringTwinView: React.FC<MonitoringTwinViewProps> = ({
           </div>
 
           {analyticsWindow === 'custom' && (
-            <div className="rounded-md flex flex-wrap items-end gap-3 p-3 bg-[#0A0908] border border-[#5E503F]/55">
+            <div className="rounded-xl flex flex-wrap items-end gap-3 p-3.5 bg-[#0A0908] border border-[#5E503F]/55">
               <label className="block text-xs">
                 <span className="font-mono-tabular text-[10px] text-[#8A7A68] block">From (Local)</span>
                 <input
                   type="datetime-local"
                   value={customFrom}
                   onChange={(e) => setCustomFrom(e.target.value)}
-                  className="mt-1 rounded bg-[#12100E] border border-[#5E503F]/60 px-2.5 py-1.5 font-mono-tabular text-xs text-[#F2F4F3]"
+                  className="mt-1 min-h-[40px] rounded-xl bg-[#12100E] border border-[#5E503F]/60 px-3 py-1.5 font-mono-tabular text-xs text-[#F2F4F3]"
                 />
               </label>
               <label className="block text-xs">
@@ -1583,13 +1586,13 @@ export const MonitoringTwinView: React.FC<MonitoringTwinViewProps> = ({
                   type="datetime-local"
                   value={customTo}
                   onChange={(e) => setCustomTo(e.target.value)}
-                  className="mt-1 rounded bg-[#12100E] border border-[#5E503F]/60 px-2.5 py-1.5 font-mono-tabular text-xs text-[#F2F4F3]"
+                  className="mt-1 min-h-[40px] rounded-xl bg-[#12100E] border border-[#5E503F]/60 px-3 py-1.5 font-mono-tabular text-xs text-[#F2F4F3]"
                 />
               </label>
               <button
                 type="button"
                 onClick={() => loadPhase9Intelligence(activeFirestoreEq.equipmentId)}
-                className="ff-btn-primary px-3 py-1.5 text-xs cursor-pointer"
+                className="ff-btn-primary ff-press min-h-[40px] rounded-xl px-4 py-1.5 text-xs cursor-pointer"
               >
                 Apply Window
               </button>
@@ -1598,7 +1601,7 @@ export const MonitoringTwinView: React.FC<MonitoringTwinViewProps> = ({
 
           {persistMessage && (
             <div
-              className={`rounded-md p-3 border text-xs font-mono-tabular ${
+              className={`rounded-xl p-3 border text-xs font-mono-tabular ${
                 persistMessage.ok
                   ? 'bg-[#6B9E78]/12 border-[#6B9E78]/45 text-[#6B9E78]'
                   : 'bg-[#49111C]/45 border-[#C84B59]/55 text-[#E07A86]'
@@ -1609,7 +1612,7 @@ export const MonitoringTwinView: React.FC<MonitoringTwinViewProps> = ({
           )}
 
           {intelError && (
-            <div className="rounded-md p-3 bg-[#49111C]/45 border border-[#C84B59]/55 text-xs text-[#F2F4F3]">
+            <div className="rounded-xl p-3 bg-[#49111C]/45 border border-[#C84B59]/55 text-xs text-[#F2F4F3]">
               {intelError}
             </div>
           )}
@@ -1617,7 +1620,7 @@ export const MonitoringTwinView: React.FC<MonitoringTwinViewProps> = ({
           {/* Fleet Overview Cards */}
           {analyticsOverview && (
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-              <div className="rounded-lg p-3.5 bg-[#0A0908] border border-[#5E503F]/55">
+              <div className="rounded-xl p-3.5 bg-[#0A0908] border border-[#5E503F]/55">
                 <span className="font-mono-tabular text-[10px] uppercase text-[#8A7A68]">
                   Fleet Monitored Assets
                 </span>
@@ -1631,7 +1634,7 @@ export const MonitoringTwinView: React.FC<MonitoringTwinViewProps> = ({
                   {analyticsOverview.byCategory['Battery Management System'] || 0}
                 </p>
               </div>
-              <div className="rounded-lg p-3.5 bg-[#0A0908] border border-[#5E503F]/55">
+              <div className="rounded-xl p-3.5 bg-[#0A0908] border border-[#5E503F]/55">
                 <span className="font-mono-tabular text-[10px] uppercase text-[#8A7A68]">
                   Telemetry Coverage &amp; Source
                 </span>
@@ -1645,7 +1648,7 @@ export const MonitoringTwinView: React.FC<MonitoringTwinViewProps> = ({
                   {analyticsOverview.telemetryCoverage.simulatedReadingsCount}
                 </p>
               </div>
-              <div className="rounded-lg p-3.5 bg-[#0A0908] border border-[#5E503F]/55">
+              <div className="rounded-xl p-3.5 bg-[#0A0908] border border-[#5E503F]/55">
                 <span className="font-mono-tabular text-[10px] uppercase text-[#8A7A68]">
                   Active Fleet Faults
                 </span>
@@ -1657,7 +1660,7 @@ export const MonitoringTwinView: React.FC<MonitoringTwinViewProps> = ({
                   {analyticsOverview.faultSummary.totalFaults}
                 </p>
               </div>
-              <div className="rounded-lg p-3.5 bg-[#0A0908] border border-[#5E503F]/55">
+              <div className="rounded-xl p-3.5 bg-[#0A0908] border border-[#5E503F]/55">
                 <span className="font-mono-tabular text-[10px] uppercase text-[#8A7A68]">
                   Predictive Attention Count
                 </span>
@@ -1676,7 +1679,7 @@ export const MonitoringTwinView: React.FC<MonitoringTwinViewProps> = ({
             <div className="space-y-6">
               {/* Health Intelligence & Predictive Insight Summary Row */}
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-                <div className="lg:col-span-6 rounded-lg p-4 bg-[#0A0908] border border-[#5E503F]/55 space-y-3">
+                <div className="lg:col-span-6 rounded-2xl p-4 bg-[#0A0908] border border-[#5E503F]/55 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="font-mono-tabular text-[11px] uppercase tracking-wider text-[#A9927D]">
                       Equipment Health Intelligence
@@ -1700,7 +1703,7 @@ export const MonitoringTwinView: React.FC<MonitoringTwinViewProps> = ({
                   </div>
 
                   {/* Transparent Health Index */}
-                  <div className="rounded-md p-3 bg-[#12100E] border border-[#5E503F]/50 flex flex-wrap items-center justify-between gap-3">
+                  <div className="rounded-xl p-3 bg-[#12100E] border border-[#5E503F]/50 flex flex-wrap items-center justify-between gap-3">
                     <div>
                       <span className="font-mono-tabular text-[10px] uppercase text-[#8A7A68] block">
                         Transparent Operational Health Index
@@ -1789,7 +1792,7 @@ export const MonitoringTwinView: React.FC<MonitoringTwinViewProps> = ({
                 </div>
 
                 {/* Predictive Maintenance Intelligence Card */}
-                <div className="lg:col-span-6 rounded-lg p-4 bg-[#0A0908] border border-[#5E503F]/55 space-y-3">
+                <div className="lg:col-span-6 rounded-2xl p-4 bg-[#0A0908] border border-[#5E503F]/55 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="font-mono-tabular text-[11px] uppercase tracking-wider text-[#C68B45] flex items-center gap-1.5">
                       <Sparkles className="w-3.5 h-3.5" />
@@ -1813,7 +1816,7 @@ export const MonitoringTwinView: React.FC<MonitoringTwinViewProps> = ({
                   </p>
 
                   {intelligenceBundle.predictiveInsight.safetyEscalationRequired && (
-                    <div className="rounded-md p-2.5 bg-[#49111C]/45 border border-[#C84B59]/55 text-xs text-[#E07A86] flex items-center gap-2 font-semibold">
+                    <div className="rounded-xl p-3 bg-[#49111C]/45 border border-[#C84B59]/55 text-xs text-[#E07A86] flex items-center gap-2 font-semibold">
                       <ShieldAlert className="w-4 h-4 shrink-0" />
                       Safety escalation active — human supervisor approval required before physical inspection.
                     </div>
@@ -1834,7 +1837,7 @@ export const MonitoringTwinView: React.FC<MonitoringTwinViewProps> = ({
                   )}
 
                   {intelligenceBundle.predictiveInsight.aiExplanationText && (
-                    <div className="rounded-md p-3 bg-[#12100E] border border-[#A9927D]/40 text-xs text-[#F2F4F3] space-y-1">
+                    <div className="rounded-xl p-3 bg-[#12100E] border border-[#A9927D]/40 text-xs text-[#F2F4F3] space-y-1">
                       <span className="font-mono-tabular text-[10px] uppercase text-[#A9927D] block">
                         AI Engineering Explanation ({intelligenceBundle.predictiveInsight.geminiModelUsed})
                       </span>
@@ -1843,7 +1846,7 @@ export const MonitoringTwinView: React.FC<MonitoringTwinViewProps> = ({
                   )}
 
                   {intelligenceBundle.predictiveInsight.uncertaintyWarnings.length > 0 && (
-                    <div className="rounded-md p-2.5 bg-[#12100E] border border-[#5E503F]/50 text-[11px] text-[#A9927D] space-y-1">
+                    <div className="rounded-xl p-3 bg-[#12100E] border border-[#5E503F]/50 text-[11px] text-[#A9927D] space-y-1">
                       <span className="font-mono-tabular text-[10px] uppercase text-[#C68B45] block">
                         Uncertainty &amp; Scope Notice
                       </span>
@@ -1891,7 +1894,7 @@ export const MonitoringTwinView: React.FC<MonitoringTwinViewProps> = ({
                   Window Statistical Trend Breakdown ({intelligenceBundle.analytics.sampleCount} samples)
                 </h3>
                 {intelligenceBundle.analytics.metricStats.length === 0 ? (
-                  <p className="rounded text-xs text-[#A9927D] p-3 border border-dashed border-[#5E503F]/60">
+                  <p className="rounded-xl text-xs text-[#A9927D] p-3 border border-dashed border-[#5E503F]/60">
                     No telemetry metrics found inside the selected {analyticsWindow} window.
                   </p>
                 ) : (
@@ -1900,7 +1903,7 @@ export const MonitoringTwinView: React.FC<MonitoringTwinViewProps> = ({
                       {intelligenceBundle.analytics.metricStats.map((stat) => (
                         <div
                           key={stat.metric}
-                          className="rounded-md p-3 bg-[#0A0908] border border-[#5E503F]/50 font-mono-tabular text-xs space-y-1.5"
+                          className="rounded-xl p-3.5 bg-[#0A0908] border border-[#5E503F]/50 font-mono-tabular text-xs space-y-1.5"
                         >
                           <div className="flex items-center justify-between">
                             <span className="font-semibold text-[#F2F4F3]">
@@ -1990,7 +1993,7 @@ export const MonitoringTwinView: React.FC<MonitoringTwinViewProps> = ({
 
               {/* OEM Specification Compliance + Timelines */}
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                <div className="rounded-lg p-4 bg-[#0A0908] border border-[#5E503F]/55 space-y-2.5">
+                <div className="rounded-2xl p-4 bg-[#0A0908] border border-[#5E503F]/55 space-y-2.5">
                   <span className="font-mono-tabular text-[10px] uppercase text-[#A9927D] block">
                     Stored OEM Specification Comparison
                   </span>
@@ -2005,7 +2008,7 @@ export const MonitoringTwinView: React.FC<MonitoringTwinViewProps> = ({
                     {intelligenceBundle.analytics.specComparisons.map((item) => (
                       <div
                         key={item.metric}
-                        className="rounded p-2 bg-[#12100E] border border-[#5E503F]/50 flex flex-wrap items-center justify-between gap-2 text-xs font-mono-tabular"
+                        className="rounded-xl p-2.5 bg-[#12100E] border border-[#5E503F]/50 flex flex-wrap items-center justify-between gap-2 text-xs font-mono-tabular"
                       >
                         <span className="text-[#F2F4F3]">
                           {item.metric}: {item.latestValue} {item.unit}
@@ -2029,7 +2032,7 @@ export const MonitoringTwinView: React.FC<MonitoringTwinViewProps> = ({
                 </div>
 
                 {/* Fault & Maintenance Timelines */}
-                <div className="rounded-lg p-4 bg-[#0A0908] border border-[#5E503F]/55 space-y-3">
+                <div className="rounded-2xl p-4 bg-[#0A0908] border border-[#5E503F]/55 space-y-3">
                   <span className="font-mono-tabular text-[10px] uppercase text-[#A9927D] block">
                     Equipment Fault &amp; Maintenance Timelines
                   </span>
@@ -2044,7 +2047,7 @@ export const MonitoringTwinView: React.FC<MonitoringTwinViewProps> = ({
                         {intelligenceBundle.faultTimeline.slice(0, 6).map((f) => (
                           <div
                             key={f.faultId}
-                            className="rounded p-2 bg-[#12100E] border border-[#C84B59]/45 text-xs space-y-0.5"
+                            className="rounded-xl p-2.5 bg-[#12100E] border border-[#C84B59]/45 text-xs space-y-0.5"
                           >
                             <div className="flex items-center justify-between font-mono-tabular text-[10px]">
                               <span className="text-[#E07A86] font-semibold">
@@ -2060,7 +2063,7 @@ export const MonitoringTwinView: React.FC<MonitoringTwinViewProps> = ({
                         {intelligenceBundle.maintenanceTimeline.slice(0, 4).map((m) => (
                           <div
                             key={m.historyId}
-                            className="rounded p-2 bg-[#12100E] border border-[#6B9E78]/45 text-xs space-y-0.5"
+                            className="rounded-xl p-2.5 bg-[#12100E] border border-[#6B9E78]/45 text-xs space-y-0.5"
                           >
                             <div className="flex items-center justify-between font-mono-tabular text-[10px]">
                               <span className="text-[#6B9E78] font-semibold inline-flex items-center gap-1">
@@ -2085,7 +2088,7 @@ export const MonitoringTwinView: React.FC<MonitoringTwinViewProps> = ({
 
       {/* Deterministic Local Simulator Trend Strip */}
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-4">
-        <div className="ff-panel rounded-lg p-4">
+        <div className="ff-panel rounded-2xl p-4">
           <span className="font-mono-tabular text-[11px] text-[#8A7A68]">THERMAL SLOPE (dT/dt)</span>
           <p className="mt-1.5 font-mono-tabular text-2xl font-semibold text-[#F2F4F3]">
             {trends.thermalSlopeCPerMin >= 0 ? '+' : ''}
@@ -2093,14 +2096,14 @@ export const MonitoringTwinView: React.FC<MonitoringTwinViewProps> = ({
           </p>
           <p className="mt-1 text-[11px] text-[#A9927D]">Computed from rolling 10-sample delta</p>
         </div>
-        <div className="ff-panel rounded-lg p-4">
+        <div className="ff-panel rounded-2xl p-4">
           <span className="font-mono-tabular text-[11px] text-[#8A7A68]">TEMP Z-SCORE (20-PT)</span>
           <p className="mt-1.5 font-mono-tabular text-2xl font-semibold text-[#A9927D]">
             {trends.zScoreTemp.toFixed(1)} σ
           </p>
           <p className="mt-1 text-[11px] text-[#A9927D]">Deterministic rolling statistical drift</p>
         </div>
-        <div className="ff-panel rounded-lg p-4">
+        <div className="ff-panel rounded-2xl p-4">
           <span className="font-mono-tabular text-[11px] text-[#8A7A68]">TIME TO DEMO LIMIT</span>
           <p className="mt-1.5 font-mono-tabular text-2xl font-semibold text-[#C68B45]">
             {trends.estimatedMinutesToThreshold !== null
@@ -2109,7 +2112,7 @@ export const MonitoringTwinView: React.FC<MonitoringTwinViewProps> = ({
           </p>
           <p className="mt-1 text-[11px] text-[#A9927D]">Linear projection against illustrative bound</p>
         </div>
-        <div className="ff-panel rounded-lg p-4">
+        <div className="ff-panel rounded-2xl p-4">
           <span className="font-mono-tabular text-[11px] text-[#8A7A68]">CALCULATION BASIS</span>
           <p className="mt-1.5 text-xs text-[#F2F4F3] leading-relaxed">{trends.basisSummary}</p>
         </div>
@@ -2188,14 +2191,14 @@ export const MonitoringTwinView: React.FC<MonitoringTwinViewProps> = ({
 
       {/* Active Deterministic Rules Triggered on Selected Asset */}
       {assetAnomalies.length > 0 && (
-        <div className="ff-panel rounded-lg p-5 space-y-3 border-[#C84B59]/50">
+        <div className="ff-panel rounded-2xl p-5 space-y-3 border-[#C84B59]/50">
           <h3 className="font-display text-base font-semibold text-[#F2F4F3] flex items-center gap-2">
             <AlertTriangle className="w-4 h-4 text-[#E07A86]" />
             Deterministic Anomaly Rules Triggered on {asset.assetCode}
           </h3>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {assetAnomalies.map((an) => (
-              <div key={an.id} className="rounded-md p-3.5 bg-[#0A0908] border border-[#C84B59]/45 space-y-1.5">
+              <div key={an.id} className="rounded-xl p-3.5 bg-[#0A0908] border border-[#C84B59]/45 space-y-1.5">
                 <div className="flex items-center justify-between font-mono-tabular text-xs">
                   <span className="text-[#E07A86] font-semibold">{an.ruleTriggered}</span>
                   <StatusBadge label={an.severity.toUpperCase()} tone="critical" compact />

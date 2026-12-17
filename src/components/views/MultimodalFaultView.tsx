@@ -39,6 +39,7 @@ interface MultimodalFaultViewProps {
   onSelectAsset: (assetId: string) => void;
   onSaveDiagnosis: (diag: MultimodalDiagnosisResult) => Promise<void>;
   onCreateWorkOrderFromDiagnosis: (diag: MultimodalDiagnosisResult) => Promise<void>;
+  onBack?: () => void;
 }
 
 type MultimodalWorkbenchTab = 'combined' | 'image' | 'log';
@@ -85,6 +86,7 @@ export const MultimodalFaultView: React.FC<MultimodalFaultViewProps> = ({
   onSelectAsset,
   onSaveDiagnosis,
   onCreateWorkOrderFromDiagnosis,
+  onBack,
 }) => {
   const [activeTab, setActiveTab] = useState<MultimodalWorkbenchTab>('combined');
 
@@ -405,6 +407,7 @@ export const MultimodalFaultView: React.FC<MultimodalFaultViewProps> = ({
   return (
     <div className="space-y-6 overflow-x-hidden">
       <PageHeader
+        onBack={onBack}
         eyebrow="Module 03 · Multimodal Fault Intelligence"
         title="Evidence-Based Visual, Acoustic & Log Diagnostics"
         description="Combine exterior photographs, audio clips, and structured inverter/BMS error logs. Strictly separates directly observable facts from possible explanations, missing data, and OEM documentation scope."
@@ -412,7 +415,7 @@ export const MultimodalFaultView: React.FC<MultimodalFaultViewProps> = ({
           <select
             value={asset.id}
             onChange={(e) => onSelectAsset(e.target.value)}
-            className="rounded-md bg-[#181412] border border-[#5E503F]/70 px-3.5 py-2 text-xs font-mono-tabular text-[#F2F4F3] shrink-0 focus:outline-none focus:border-[#A9927D]"
+            className="min-h-[42px] rounded-xl bg-[#181412] border border-[#5E503F]/70 px-3.5 py-2 text-xs font-mono-tabular text-[#F2F4F3] shrink-0 focus:outline-none focus:border-[#A9927D]"
           >
             {assets.map((a) => (
               <option key={a.id} value={a.id}>
@@ -424,7 +427,7 @@ export const MultimodalFaultView: React.FC<MultimodalFaultViewProps> = ({
       />
 
       {/* Mode Switcher */}
-      <div className="flex flex-wrap gap-2">
+      <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1 sm:pb-0 sm:flex-wrap">
         {[
           { id: 'combined' as const, label: 'Combined Multimodal Workbench' },
           { id: 'image' as const, label: 'Image Intelligence (Phase 8)' },
@@ -434,7 +437,7 @@ export const MultimodalFaultView: React.FC<MultimodalFaultViewProps> = ({
             key={tab.id}
             type="button"
             onClick={() => setActiveTab(tab.id)}
-            className={`rounded-md px-3.5 py-2 text-xs font-display font-semibold border transition-colors cursor-pointer ${
+            className={`ff-press min-h-[42px] rounded-xl px-3.5 py-2 text-xs font-display font-semibold border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
               activeTab === tab.id
                 ? 'bg-[#49111C] text-[#F2F4F3] border-[#7A2334]'
                 : 'bg-[#12100E] text-[#A9927D] border-[#5E503F]/60 hover:border-[#A9927D] hover:text-[#F2F4F3]'
@@ -446,7 +449,7 @@ export const MultimodalFaultView: React.FC<MultimodalFaultViewProps> = ({
       </div>
 
       {/* Safety Boundary Banner */}
-      <div className="rounded-lg p-4 bg-[#49111C]/40 border border-[#C84B59]/50 flex items-start gap-3 text-xs text-[#F2F4F3]">
+      <div className="rounded-2xl p-4 bg-[#49111C]/40 border border-[#C84B59]/50 flex items-start gap-3 text-xs text-[#F2F4F3]">
         <ShieldAlert className="w-5 h-5 text-[#E07A86] shrink-0 mt-0.5" />
         <div className="min-w-0">
           <p className="font-display font-semibold text-sm text-[#F2F4F3]">Safe Non-Hazardous Assessment Policy</p>
@@ -460,7 +463,7 @@ export const MultimodalFaultView: React.FC<MultimodalFaultViewProps> = ({
       {activeTab === 'combined' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           <div className="lg:col-span-5 space-y-5 min-w-0">
-            <div className="ff-panel rounded-lg p-5 space-y-3">
+            <div className="ff-panel rounded-2xl p-5 space-y-3">
               <div className="flex items-center justify-between">
                 <h2 className="font-display text-sm font-semibold text-[#F2F4F3] flex items-center gap-2">
                   <Camera className="w-4 h-4 text-[#A9927D]" />
@@ -484,10 +487,10 @@ export const MultimodalFaultView: React.FC<MultimodalFaultViewProps> = ({
                 <img
                   src={imagePreview}
                   alt="Uploaded equipment diagnostic photo"
-                  className="w-full max-h-52 object-cover rounded border border-[#5E503F]/60"
+                  className="w-full max-h-52 object-cover rounded-xl border border-[#5E503F]/60"
                 />
               ) : (
-                <label className="block rounded-md border border-dashed border-[#5E503F]/60 bg-[#0A0908]/70 p-6 text-center cursor-pointer hover:border-[#A9927D] transition-colors">
+                <label className="block rounded-xl border border-dashed border-[#5E503F]/60 bg-[#0A0908]/70 p-6 text-center cursor-pointer hover:border-[#A9927D] transition-colors">
                   <input
                     type="file"
                     accept="image/*"
@@ -505,7 +508,7 @@ export const MultimodalFaultView: React.FC<MultimodalFaultViewProps> = ({
               )}
             </div>
 
-            <div className="ff-panel rounded-lg p-5 space-y-3">
+            <div className="ff-panel rounded-2xl p-5 space-y-3">
               <h2 className="font-display text-sm font-semibold text-[#F2F4F3] flex items-center gap-2">
                 <Mic className="w-4 h-4 text-[#A9927D]" />
                 2. Audio Recording / Acoustic Clip
@@ -515,7 +518,7 @@ export const MultimodalFaultView: React.FC<MultimodalFaultViewProps> = ({
                   type="button"
                   onClick={toggleRecording}
                   disabled={transcribing}
-                  className={`rounded-md px-3.5 py-2 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+                  className={`ff-press min-h-[44px] rounded-xl px-3.5 py-2 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
                     recording
                       ? 'bg-[#C84B59] text-[#F2F4F3]'
                       : 'bg-[#181412] text-[#F2F4F3] border border-[#5E503F]/60 hover:border-[#A9927D]'
@@ -525,7 +528,7 @@ export const MultimodalFaultView: React.FC<MultimodalFaultViewProps> = ({
                   {recording ? 'Stop & Transcribe' : 'Record Voice / Equipment Sound'}
                 </button>
 
-                <label className="rounded-md px-3.5 py-2 bg-[#0A0908] border border-[#5E503F]/60 text-xs text-[#A9927D] hover:border-[#A9927D] hover:text-[#F2F4F3] cursor-pointer">
+                <label className="ff-press min-h-[44px] inline-flex items-center rounded-xl px-3.5 py-2 bg-[#0A0908] border border-[#5E503F]/60 text-xs text-[#A9927D] hover:border-[#A9927D] hover:text-[#F2F4F3] cursor-pointer">
                   <input
                     type="file"
                     accept="audio/*"
@@ -541,11 +544,11 @@ export const MultimodalFaultView: React.FC<MultimodalFaultViewProps> = ({
                 value={audioTranscript}
                 onChange={(e) => setAudioTranscript(e.target.value)}
                 placeholder="Transcribed speech & audible equipment sounds appear here (or type acoustic observation)..."
-                className="w-full rounded-md bg-[#0A0908] border border-[#5E503F]/60 p-2.5 text-xs text-[#F2F4F3] placeholder:text-[#8A7A68] focus:outline-none focus:border-[#A9927D]"
+                className="w-full rounded-xl bg-[#0A0908] border border-[#5E503F]/60 p-3 text-xs text-[#F2F4F3] placeholder:text-[#8A7A68] focus:outline-none focus:border-[#A9927D]"
               />
             </div>
 
-            <div className="ff-panel rounded-lg p-5 space-y-3">
+            <div className="ff-panel rounded-2xl p-5 space-y-3">
               <h2 className="font-display text-sm font-semibold text-[#F2F4F3] flex items-center gap-2">
                 <FileCode2 className="w-4 h-4 text-[#A9927D]" />
                 3. Raw Error Logs &amp; Field Notes
@@ -561,7 +564,7 @@ export const MultimodalFaultView: React.FC<MultimodalFaultViewProps> = ({
                       setRawLogs(sample.logs);
                       setTechNotes(sample.note);
                     }}
-                    className="rounded px-2.5 py-1 bg-[#0A0908] border border-[#5E503F]/60 text-[11px] text-[#A9927D] hover:border-[#A9927D] hover:text-[#F2F4F3] cursor-pointer"
+                    className="rounded-xl px-2.5 py-1.5 bg-[#0A0908] border border-[#5E503F]/60 text-[11px] text-[#A9927D] hover:border-[#A9927D] hover:text-[#F2F4F3] cursor-pointer"
                   >
                     Load: {sample.label}
                   </button>
@@ -573,7 +576,7 @@ export const MultimodalFaultView: React.FC<MultimodalFaultViewProps> = ({
                 value={rawLogs}
                 onChange={(e) => setRawLogs(e.target.value)}
                 placeholder="Paste raw inverter fault codes, BMS logs, or Modbus event lines..."
-                className="w-full rounded-md bg-[#0A0908] border border-[#5E503F]/60 p-2.5 font-mono-tabular text-xs text-[#F2F4F3] placeholder:text-[#8A7A68] focus:outline-none focus:border-[#A9927D]"
+                className="w-full rounded-xl bg-[#0A0908] border border-[#5E503F]/60 p-3 font-mono-tabular text-xs text-[#F2F4F3] placeholder:text-[#8A7A68] focus:outline-none focus:border-[#A9927D]"
               />
 
               <textarea
@@ -581,11 +584,11 @@ export const MultimodalFaultView: React.FC<MultimodalFaultViewProps> = ({
                 value={techNotes}
                 onChange={(e) => setTechNotes(e.target.value)}
                 placeholder="Technician written observations (weather, visual perimeter state, alarm indicators)..."
-                className="w-full rounded-md bg-[#0A0908] border border-[#5E503F]/60 p-2.5 text-xs text-[#F2F4F3] placeholder:text-[#8A7A68] focus:outline-none focus:border-[#A9927D]"
+                className="w-full rounded-xl bg-[#0A0908] border border-[#5E503F]/60 p-3 text-xs text-[#F2F4F3] placeholder:text-[#8A7A68] focus:outline-none focus:border-[#A9927D]"
               />
 
               {errorMsg && (
-                <p className="rounded p-2.5 bg-[#49111C]/45 border border-[#C84B59]/55 text-xs text-[#E07A86]">
+                <p className="rounded-xl p-2.5 bg-[#49111C]/45 border border-[#C84B59]/55 text-xs text-[#E07A86]">
                   {errorMsg}
                 </p>
               )}
@@ -594,7 +597,7 @@ export const MultimodalFaultView: React.FC<MultimodalFaultViewProps> = ({
                 type="button"
                 disabled={analyzing}
                 onClick={runMultimodalAnalysis}
-                className="ff-btn-primary w-full px-5 py-3 text-sm inline-flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
+                className="ff-btn-primary w-full min-h-[44px] px-5 py-3 text-sm inline-flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
               >
                 <Sparkles className="w-4 h-4" />
                 {analyzing ? 'Analyzing Multimodal Evidence with Gemini...' : 'Run Multimodal Fault Analysis'}
@@ -604,7 +607,7 @@ export const MultimodalFaultView: React.FC<MultimodalFaultViewProps> = ({
 
           <div className="lg:col-span-7 space-y-5 min-w-0">
             {!result ? (
-              <div className="ff-panel rounded-lg p-8 text-center space-y-3">
+              <div className="ff-panel rounded-2xl p-8 text-center space-y-3">
                 <p className="font-mono-tabular text-xs uppercase tracking-widest text-[#A9927D]">
                   Awaiting Diagnostic Evidence
                 </p>
@@ -616,7 +619,7 @@ export const MultimodalFaultView: React.FC<MultimodalFaultViewProps> = ({
                 </p>
               </div>
             ) : (
-              <div className="ff-panel rounded-lg p-6 space-y-6">
+              <div className="ff-panel rounded-2xl p-6 space-y-6">
                 <div className="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-[#5E503F]/45">
                   <div className="min-w-0">
                     <p className="font-mono-tabular text-[11px] uppercase text-[#A9927D]">
@@ -648,7 +651,7 @@ export const MultimodalFaultView: React.FC<MultimodalFaultViewProps> = ({
                 </div>
 
                 {result.safetyEscalationRequired && (
-                  <div className="rounded-md p-4 bg-[#49111C]/45 border border-[#C84B59]/55 flex items-start gap-3">
+                  <div className="rounded-xl p-4 bg-[#49111C]/45 border border-[#C84B59]/55 flex items-start gap-3">
                     <AlertTriangle className="w-5 h-5 text-[#E07A86] shrink-0 mt-0.5" />
                     <div className="text-xs text-[#F2F4F3]">
                       <p className="font-display font-semibold text-[#E07A86]">Safety Escalation Required</p>
@@ -658,7 +661,7 @@ export const MultimodalFaultView: React.FC<MultimodalFaultViewProps> = ({
                 )}
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div className="rounded-md p-4 bg-[#0A0908] border border-[#5E503F]/55">
+                  <div className="rounded-xl p-4 bg-[#0A0908] border border-[#5E503F]/55">
                     <h3 className="font-mono-tabular text-[11px] uppercase text-[#A9927D] font-semibold">
                       1. Directly Observable Evidence
                     </h3>
@@ -669,7 +672,7 @@ export const MultimodalFaultView: React.FC<MultimodalFaultViewProps> = ({
                     </ul>
                   </div>
 
-                  <div className="rounded-md p-4 bg-[#0A0908] border border-[#5E503F]/55">
+                  <div className="rounded-xl p-4 bg-[#0A0908] border border-[#5E503F]/55">
                     <h3 className="font-mono-tabular text-[11px] uppercase text-[#C68B45] font-semibold">
                       2. Possible Explanations (Non-Definitive)
                     </h3>
@@ -680,7 +683,7 @@ export const MultimodalFaultView: React.FC<MultimodalFaultViewProps> = ({
                     </ul>
                   </div>
 
-                  <div className="rounded-md p-4 bg-[#0A0908] border border-[#5E503F]/55">
+                  <div className="rounded-xl p-4 bg-[#0A0908] border border-[#5E503F]/55">
                     <h3 className="font-mono-tabular text-[11px] uppercase text-[#F2F4F3] font-semibold">
                       3. Missing Information
                     </h3>
@@ -691,7 +694,7 @@ export const MultimodalFaultView: React.FC<MultimodalFaultViewProps> = ({
                     </ul>
                   </div>
 
-                  <div className="rounded-md p-4 bg-[#0A0908] border border-[#5E503F]/55">
+                  <div className="rounded-xl p-4 bg-[#0A0908] border border-[#5E503F]/55">
                     <h3 className="font-mono-tabular text-[11px] uppercase text-[#A9927D] font-semibold">
                       4. Evidence Sources
                     </h3>
@@ -703,7 +706,7 @@ export const MultimodalFaultView: React.FC<MultimodalFaultViewProps> = ({
                   </div>
                 </div>
 
-                <div className="rounded-md p-4 bg-[#49111C]/25 border border-[#7A2334]">
+                <div className="rounded-xl p-4 bg-[#49111C]/25 border border-[#7A2334]">
                   <h3 className="font-mono-tabular text-[11px] uppercase text-[#F2F4F3] font-semibold">
                     5. Recommended Safe Next Actions
                   </h3>
@@ -722,7 +725,7 @@ export const MultimodalFaultView: React.FC<MultimodalFaultViewProps> = ({
                     <p className="text-xs text-[#8A7A68]">No matching knowledge-base entries found.</p>
                   ) : (
                     result.kbReferences.map((ref, idx) => (
-                      <div key={idx} className="rounded-md p-3 bg-[#0A0908] border border-[#5E503F]/55 text-xs">
+                      <div key={idx} className="rounded-xl p-3 bg-[#0A0908] border border-[#5E503F]/55 text-xs">
                         <p className="font-mono-tabular text-[11px] text-[#A9927D]">
                           {ref.docTitle} · {ref.section} ({ref.sourceType === 'sample_demo' ? 'SAMPLE DEMO' : 'UPLOADED'})
                         </p>
@@ -735,7 +738,7 @@ export const MultimodalFaultView: React.FC<MultimodalFaultViewProps> = ({
             )}
 
             {savedDiagnoses.length > 0 && (
-              <div className="ff-panel rounded-lg p-5 space-y-3">
+              <div className="ff-panel rounded-2xl p-5 space-y-3">
                 <h3 className="font-display text-sm font-semibold text-[#F2F4F3]">
                   Saved Diagnostic History ({savedDiagnoses.length})
                 </h3>
@@ -770,7 +773,7 @@ export const MultimodalFaultView: React.FC<MultimodalFaultViewProps> = ({
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           <div className="lg:col-span-5 space-y-5 min-w-0">
             {!isAuthenticated && (
-              <div className="rounded-md p-3.5 bg-[#C68B45]/12 border border-[#C68B45]/45 text-xs text-[#F2F4F3] flex items-start gap-2.5">
+              <div className="rounded-xl p-3.5 bg-[#C68B45]/12 border border-[#C68B45]/45 text-xs text-[#F2F4F3] flex items-start gap-2.5">
                 <Info className="w-4 h-4 text-[#C68B45] shrink-0 mt-0.5" />
                 <span>
                   Sign in with Google in the top bar to authenticate `/api/multimodal/analyze-image` and persist visual analysis metadata to Firestore.
@@ -778,7 +781,7 @@ export const MultimodalFaultView: React.FC<MultimodalFaultViewProps> = ({
               </div>
             )}
 
-            <div className="ff-panel rounded-lg p-5 space-y-4">
+            <div className="ff-panel rounded-2xl p-5 space-y-4">
               <div className="flex items-center justify-between">
                 <h2 className="font-display text-sm font-semibold text-[#F2F4F3] flex items-center gap-2">
                   <Camera className="w-4 h-4 text-[#A9927D]" />
@@ -802,10 +805,10 @@ export const MultimodalFaultView: React.FC<MultimodalFaultViewProps> = ({
                 <img
                   src={p8ImagePreview}
                   alt="Equipment photo for Phase 8 visual inspection"
-                  className="w-full max-h-56 object-cover rounded border border-[#5E503F]/60"
+                  className="w-full max-h-56 object-cover rounded-xl border border-[#5E503F]/60"
                 />
               ) : (
-                <label className="block rounded-md border border-dashed border-[#5E503F]/60 bg-[#0A0908]/70 p-6 text-center cursor-pointer hover:border-[#A9927D] transition-colors">
+                <label className="block rounded-xl border border-dashed border-[#5E503F]/60 bg-[#0A0908]/70 p-6 text-center cursor-pointer hover:border-[#A9927D] transition-colors">
                   <input
                     type="file"
                     accept="image/jpeg,image/png,image/webp"
@@ -828,7 +831,7 @@ export const MultimodalFaultView: React.FC<MultimodalFaultViewProps> = ({
                   <select
                     value={p8ImageCategory}
                     onChange={(e) => setP8ImageCategory(e.target.value as Phase8ImageCategory)}
-                    className="mt-1 w-full rounded-md bg-[#0A0908] border border-[#5E503F]/60 px-3 py-2 text-xs text-[#F2F4F3]"
+                    className="mt-1 w-full min-h-[42px] rounded-xl bg-[#0A0908] border border-[#5E503F]/60 px-3 py-2 text-xs text-[#F2F4F3]"
                   >
                     {IMAGE_CATEGORIES.map((c) => (
                       <option key={c.value} value={c.value}>
@@ -843,7 +846,7 @@ export const MultimodalFaultView: React.FC<MultimodalFaultViewProps> = ({
                   <select
                     value={p8ImageEquipmentId}
                     onChange={(e) => setP8ImageEquipmentId(e.target.value)}
-                    className="mt-1 w-full rounded-md bg-[#0A0908] border border-[#5E503F]/60 px-3 py-2 text-xs text-[#F2F4F3]"
+                    className="mt-1 w-full min-h-[42px] rounded-xl bg-[#0A0908] border border-[#5E503F]/60 px-3 py-2 text-xs text-[#F2F4F3]"
                   >
                     <option value="">None / Unlinked</option>
                     {savedEquipment.map((eq) => (
@@ -862,12 +865,12 @@ export const MultimodalFaultView: React.FC<MultimodalFaultViewProps> = ({
                   value={p8ImageContext}
                   onChange={(e) => setP8ImageContext(e.target.value)}
                   placeholder="Describe capture distance, ambient lighting, or what indicator prompted inspection..."
-                  className="mt-1 w-full rounded-md bg-[#0A0908] border border-[#5E503F]/60 p-2.5 text-xs text-[#F2F4F3] placeholder:text-[#8A7A68]"
+                  className="mt-1 w-full rounded-xl bg-[#0A0908] border border-[#5E503F]/60 p-3 text-xs text-[#F2F4F3] placeholder:text-[#8A7A68]"
                 />
               </label>
 
               {p8ImageError && (
-                <p className="rounded p-2.5 bg-[#49111C]/45 border border-[#C84B59]/55 text-xs text-[#E07A86]">
+                <p className="rounded-xl p-2.5 bg-[#49111C]/45 border border-[#C84B59]/55 text-xs text-[#E07A86]">
                   {p8ImageError}
                 </p>
               )}
@@ -876,7 +879,7 @@ export const MultimodalFaultView: React.FC<MultimodalFaultViewProps> = ({
                 type="button"
                 disabled={p8ImageLoading || !isAuthenticated}
                 onClick={runP8ImageAnalysis}
-                className="ff-btn-primary w-full px-5 py-3 text-sm inline-flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
+                className="ff-btn-primary w-full min-h-[44px] px-5 py-3 text-sm inline-flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
               >
                 <Camera className="w-4 h-4" />
                 {p8ImageLoading ? 'Analyzing Image with Gemini Vision...' : 'Run Phase 8 Image Analysis'}
@@ -886,7 +889,7 @@ export const MultimodalFaultView: React.FC<MultimodalFaultViewProps> = ({
 
           <div className="lg:col-span-7 space-y-5 min-w-0">
             {!p8ImageResult ? (
-              <div className="ff-panel rounded-lg p-8 text-center space-y-2.5">
+              <div className="ff-panel rounded-2xl p-8 text-center space-y-2.5">
                 <p className="font-mono-tabular text-xs uppercase tracking-widest text-[#A9927D]">
                   Visual Evidence Pipeline Ready
                 </p>
@@ -898,7 +901,7 @@ export const MultimodalFaultView: React.FC<MultimodalFaultViewProps> = ({
                 </p>
               </div>
             ) : (
-              <div className="ff-panel rounded-lg p-5 sm:p-6 space-y-5">
+              <div className="ff-panel rounded-2xl p-5 sm:p-6 space-y-5">
                 <div className="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-[#5E503F]/45">
                   <div className="min-w-0">
                     <p className="font-mono-tabular text-[11px] uppercase text-[#A9927D]">
@@ -920,20 +923,20 @@ export const MultimodalFaultView: React.FC<MultimodalFaultViewProps> = ({
                       }
                       compact
                     />
-                    <span className="rounded px-2.5 py-1 font-mono-tabular text-[11px] border border-[#5E503F]/60 bg-[#0A0908] text-[#A9927D]">
+                    <span className="rounded-xl px-2.5 py-1 font-mono-tabular text-[11px] border border-[#5E503F]/60 bg-[#0A0908] text-[#A9927D]">
                       {p8ImageResult.aiSynthesisStatus} · {p8ImageResult.geminiModelUsed}
                     </span>
                   </div>
                 </div>
 
                 {p8ImageResult.aiErrorNotice && (
-                  <div className="rounded-md p-3 bg-[#C68B45]/12 border border-[#C68B45]/45 text-xs text-[#F2F4F3]">
+                  <div className="rounded-xl p-3 bg-[#C68B45]/12 border border-[#C68B45]/45 text-xs text-[#F2F4F3]">
                     {p8ImageResult.aiErrorNotice}
                   </div>
                 )}
 
                 {p8ImageResult.escalationRequirement.required && (
-                  <div className="rounded-md p-4 bg-[#49111C]/45 border border-[#C84B59]/55 flex items-start gap-3 text-xs">
+                  <div className="rounded-xl p-4 bg-[#49111C]/45 border border-[#C84B59]/55 flex items-start gap-3 text-xs">
                     <AlertTriangle className="w-5 h-5 text-[#E07A86] shrink-0 mt-0.5" />
                     <div>
                       <p className="font-display font-semibold text-[#E07A86]">
@@ -945,13 +948,13 @@ export const MultimodalFaultView: React.FC<MultimodalFaultViewProps> = ({
                 )}
 
                 {p8ImageResult.relevantEquipmentContext.equipmentName && (
-                  <div className="rounded-md p-3 bg-[#0A0908] border border-[#5E503F]/55 text-xs font-mono-tabular text-[#A9927D]">
+                  <div className="rounded-xl p-3 bg-[#0A0908] border border-[#5E503F]/55 text-xs font-mono-tabular text-[#A9927D]">
                     Linked Asset: <span className="text-[#F2F4F3]">{p8ImageResult.relevantEquipmentContext.equipmentName}</span> ({p8ImageResult.relevantEquipmentContext.manufacturer} {p8ImageResult.relevantEquipmentContext.model} · Status: {p8ImageResult.relevantEquipmentContext.operationalStatus})
                   </div>
                 )}
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div className="rounded-md p-4 bg-[#0A0908] border border-[#5E503F]/55">
+                  <div className="rounded-xl p-4 bg-[#0A0908] border border-[#5E503F]/55">
                     <h4 className="font-mono-tabular text-[11px] uppercase text-[#A9927D] font-semibold">
                       Observed Visible Features (Facts)
                     </h4>
@@ -962,7 +965,7 @@ export const MultimodalFaultView: React.FC<MultimodalFaultViewProps> = ({
                     </ul>
                   </div>
 
-                  <div className="rounded-md p-4 bg-[#0A0908] border border-[#5E503F]/55">
+                  <div className="rounded-xl p-4 bg-[#0A0908] border border-[#5E503F]/55">
                     <h4 className="font-mono-tabular text-[11px] uppercase text-[#C68B45] font-semibold">
                       Possible Abnormalities (Non-Definitive)
                     </h4>
@@ -975,7 +978,7 @@ export const MultimodalFaultView: React.FC<MultimodalFaultViewProps> = ({
                     </ul>
                   </div>
 
-                  <div className="rounded-md p-4 bg-[#0A0908] border border-[#5E503F]/55">
+                  <div className="rounded-xl p-4 bg-[#0A0908] border border-[#5E503F]/55">
                     <h4 className="font-mono-tabular text-[11px] uppercase text-[#6B9E78] font-semibold">
                       Readable Text / Display Error Codes
                     </h4>
@@ -988,7 +991,7 @@ export const MultimodalFaultView: React.FC<MultimodalFaultViewProps> = ({
                     </ul>
                   </div>
 
-                  <div className="rounded-md p-4 bg-[#0A0908] border border-[#5E503F]/55">
+                  <div className="rounded-xl p-4 bg-[#0A0908] border border-[#5E503F]/55">
                     <h4 className="font-mono-tabular text-[11px] uppercase text-[#E07A86] font-semibold">
                       Evidence Limitations
                     </h4>
@@ -1000,7 +1003,7 @@ export const MultimodalFaultView: React.FC<MultimodalFaultViewProps> = ({
                   </div>
                 </div>
 
-                <div className="rounded-md p-4 bg-[#49111C]/25 border border-[#7A2334]">
+                <div className="rounded-xl p-4 bg-[#49111C]/25 border border-[#7A2334]">
                   <h4 className="font-mono-tabular text-[11px] uppercase text-[#F2F4F3] font-semibold">
                     Recommended Safe Next Assessment
                   </h4>
@@ -1014,7 +1017,7 @@ export const MultimodalFaultView: React.FC<MultimodalFaultViewProps> = ({
             )}
 
             {p8ImageHistory.length > 0 && (
-              <div className="ff-panel rounded-lg p-5 space-y-3">
+              <div className="ff-panel rounded-2xl p-5 space-y-3">
                 <h3 className="font-display text-sm font-semibold text-[#F2F4F3] flex items-center gap-2">
                   <History className="w-4 h-4 text-[#A9927D]" />
                   Persisted Image Analysis History ({p8ImageHistory.length})
@@ -1050,7 +1053,7 @@ export const MultimodalFaultView: React.FC<MultimodalFaultViewProps> = ({
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           <div className="lg:col-span-5 space-y-5 min-w-0">
             {!isAuthenticated && (
-              <div className="rounded-md p-3.5 bg-[#C68B45]/12 border border-[#C68B45]/45 text-xs text-[#F2F4F3] flex items-start gap-2.5">
+              <div className="rounded-xl p-3.5 bg-[#C68B45]/12 border border-[#C68B45]/45 text-xs text-[#F2F4F3] flex items-start gap-2.5">
                 <Info className="w-4 h-4 text-[#C68B45] shrink-0 mt-0.5" />
                 <span>
                   Sign in with Google in the top bar to authenticate `/api/multimodal/analyze-error-log` and store log reports in Firestore.
@@ -1058,7 +1061,7 @@ export const MultimodalFaultView: React.FC<MultimodalFaultViewProps> = ({
               </div>
             )}
 
-            <div className="ff-panel rounded-lg p-5 space-y-4">
+            <div className="ff-panel rounded-2xl p-5 space-y-4">
               <h2 className="font-display text-sm font-semibold text-[#F2F4F3] flex items-center gap-2">
                 <FileCode2 className="w-4 h-4 text-[#A9927D]" />
                 Structured Inverter / BMS Error Log Parser
@@ -1074,7 +1077,7 @@ export const MultimodalFaultView: React.FC<MultimodalFaultViewProps> = ({
                       setP8LogManufacturer(sample.manufacturer);
                       setP8LogModel(sample.model);
                     }}
-                    className="rounded px-2.5 py-1 bg-[#0A0908] border border-[#5E503F]/60 text-[11px] text-[#A9927D] hover:border-[#A9927D] hover:text-[#F2F4F3] cursor-pointer"
+                    className="rounded-xl px-2.5 py-1.5 bg-[#0A0908] border border-[#5E503F]/60 text-[11px] text-[#A9927D] hover:border-[#A9927D] hover:text-[#F2F4F3] cursor-pointer"
                   >
                     Load: {sample.label}
                   </button>
@@ -1086,7 +1089,7 @@ export const MultimodalFaultView: React.FC<MultimodalFaultViewProps> = ({
                 <select
                   value={p8LogEquipmentId}
                   onChange={(e) => handleSelectLogEquipment(e.target.value)}
-                  className="mt-1 w-full rounded-md bg-[#0A0908] border border-[#5E503F]/60 px-3 py-2 text-xs text-[#F2F4F3]"
+                  className="mt-1 w-full min-h-[42px] rounded-xl bg-[#0A0908] border border-[#5E503F]/60 px-3 py-2 text-xs text-[#F2F4F3]"
                 >
                   <option value="">None / Specify Manufacturer &amp; Model manually</option>
                   {savedEquipment.map((eq) => (
@@ -1105,7 +1108,7 @@ export const MultimodalFaultView: React.FC<MultimodalFaultViewProps> = ({
                     value={p8LogManufacturer}
                     onChange={(e) => setP8LogManufacturer(e.target.value)}
                     placeholder="e.g. FieldFix Demo OEM"
-                    className="mt-1 w-full rounded-md bg-[#0A0908] border border-[#5E503F]/60 px-3 py-2 text-xs text-[#F2F4F3] placeholder:text-[#8A7A68]"
+                    className="mt-1 w-full min-h-[42px] rounded-xl bg-[#0A0908] border border-[#5E503F]/60 px-3 py-2 text-xs text-[#F2F4F3] placeholder:text-[#8A7A68]"
                   />
                 </label>
 
@@ -1116,7 +1119,7 @@ export const MultimodalFaultView: React.FC<MultimodalFaultViewProps> = ({
                     value={p8LogModel}
                     onChange={(e) => setP8LogModel(e.target.value)}
                     placeholder="e.g. PV-Inv-1500kW"
-                    className="mt-1 w-full rounded-md bg-[#0A0908] border border-[#5E503F]/60 px-3 py-2 text-xs text-[#F2F4F3] placeholder:text-[#8A7A68]"
+                    className="mt-1 w-full min-h-[42px] rounded-xl bg-[#0A0908] border border-[#5E503F]/60 px-3 py-2 text-xs text-[#F2F4F3] placeholder:text-[#8A7A68]"
                   />
                 </label>
               </div>
@@ -1128,7 +1131,7 @@ export const MultimodalFaultView: React.FC<MultimodalFaultViewProps> = ({
                   value={p8LogText}
                   onChange={(e) => setP8LogText(e.target.value)}
                   placeholder="Paste timestamped or raw fault codes, voltage/temperature readings, and BMS warnings..."
-                  className="mt-1 w-full rounded-md bg-[#0A0908] border border-[#5E503F]/60 p-2.5 font-mono-tabular text-xs text-[#F2F4F3] placeholder:text-[#8A7A68]"
+                  className="mt-1 w-full rounded-xl bg-[#0A0908] border border-[#5E503F]/60 p-3 font-mono-tabular text-xs text-[#F2F4F3] placeholder:text-[#8A7A68]"
                 />
               </label>
 
@@ -1143,7 +1146,7 @@ export const MultimodalFaultView: React.FC<MultimodalFaultViewProps> = ({
               </label>
 
               {p8LogError && (
-                <p className="rounded p-2.5 bg-[#49111C]/45 border border-[#C84B59]/55 text-xs text-[#E07A86]">
+                <p className="rounded-xl p-2.5 bg-[#49111C]/45 border border-[#C84B59]/55 text-xs text-[#E07A86]">
                   {p8LogError}
                 </p>
               )}
@@ -1152,7 +1155,7 @@ export const MultimodalFaultView: React.FC<MultimodalFaultViewProps> = ({
                 type="button"
                 disabled={p8LogLoading || !isAuthenticated}
                 onClick={runP8ErrorLogAnalysis}
-                className="ff-btn-primary w-full px-5 py-3 text-sm inline-flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
+                className="ff-btn-primary w-full min-h-[44px] px-5 py-3 text-sm inline-flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
               >
                 <Sparkles className="w-4 h-4" />
                 {p8LogLoading ? 'Parsing Log & Searching OEM Manuals...' : 'Analyze Error Log'}
@@ -1162,7 +1165,7 @@ export const MultimodalFaultView: React.FC<MultimodalFaultViewProps> = ({
 
           <div className="lg:col-span-7 space-y-5 min-w-0">
             {!p8LogResult ? (
-              <div className="ff-panel rounded-lg p-8 text-center space-y-2.5">
+              <div className="ff-panel rounded-2xl p-8 text-center space-y-2.5">
                 <p className="font-mono-tabular text-xs uppercase tracking-widest text-[#A9927D]">
                   Deterministic Log Parser + OEM RAG Cross-Check
                 </p>
@@ -1174,7 +1177,7 @@ export const MultimodalFaultView: React.FC<MultimodalFaultViewProps> = ({
                 </p>
               </div>
             ) : (
-              <div className="ff-panel rounded-lg p-5 sm:p-6 space-y-5">
+              <div className="ff-panel rounded-2xl p-5 sm:p-6 space-y-5">
                 <div className="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-[#5E503F]/45">
                   <div className="min-w-0">
                     <p className="font-mono-tabular text-[11px] uppercase text-[#A9927D]">
@@ -1190,20 +1193,20 @@ export const MultimodalFaultView: React.FC<MultimodalFaultViewProps> = ({
                 </div>
 
                 {p8LogResult.aiErrorNotice && (
-                  <div className="rounded-md p-3 bg-[#C68B45]/12 border border-[#C68B45]/45 text-xs text-[#F2F4F3]">
+                  <div className="rounded-xl p-3 bg-[#C68B45]/12 border border-[#C68B45]/45 text-xs text-[#F2F4F3]">
                     {p8LogResult.aiErrorNotice}
                   </div>
                 )}
 
                 {p8LogResult.escalationRequirement.required && (
-                  <div className="rounded-md p-3.5 bg-[#49111C]/45 border border-[#C84B59]/55 flex items-start gap-2.5 text-xs text-[#F2F4F3]">
+                  <div className="rounded-xl p-3.5 bg-[#49111C]/45 border border-[#C84B59]/55 flex items-start gap-2.5 text-xs text-[#F2F4F3]">
                     <AlertTriangle className="w-4 h-4 text-[#E07A86] shrink-0 mt-0.5" />
                     <span>{p8LogResult.escalationRequirement.reason}</span>
                   </div>
                 )}
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div className="rounded-md p-4 bg-[#0A0908] border border-[#5E503F]/55 space-y-2">
+                  <div className="rounded-xl p-4 bg-[#0A0908] border border-[#5E503F]/55 space-y-2">
                     <h4 className="font-mono-tabular text-[11px] uppercase text-[#A9927D] font-semibold">
                       Parsed Measurements &amp; Identifiers
                     </h4>
@@ -1224,7 +1227,7 @@ export const MultimodalFaultView: React.FC<MultimodalFaultViewProps> = ({
                     )}
                   </div>
 
-                  <div className="rounded-md p-4 bg-[#0A0908] border border-[#5E503F]/55 space-y-2">
+                  <div className="rounded-xl p-4 bg-[#0A0908] border border-[#5E503F]/55 space-y-2">
                     <h4 className="font-mono-tabular text-[11px] uppercase text-[#E07A86] font-semibold">
                       Missing Log Fields &amp; Repeated Warnings
                     </h4>
@@ -1261,7 +1264,7 @@ export const MultimodalFaultView: React.FC<MultimodalFaultViewProps> = ({
                   ) : (
                     <div className="space-y-2.5">
                       {p8LogResult.identifiedErrorCodes.map((ec, i) => (
-                        <div key={i} className="rounded-md p-3.5 bg-[#0A0908] border border-[#5E503F]/55 space-y-1.5 text-xs">
+                        <div key={i} className="rounded-xl p-3.5 bg-[#0A0908] border border-[#5E503F]/55 space-y-1.5 text-xs">
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <span className="font-mono-tabular font-semibold text-[#A9927D]">
                               {ec.code} ({ec.occurrences}×)
@@ -1282,7 +1285,7 @@ export const MultimodalFaultView: React.FC<MultimodalFaultViewProps> = ({
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div className="rounded-md p-4 bg-[#0A0908] border border-[#5E503F]/55">
+                  <div className="rounded-xl p-4 bg-[#0A0908] border border-[#5E503F]/55">
                     <h4 className="font-mono-tabular text-[11px] uppercase text-[#A9927D] font-semibold">
                       Supporting Evidence
                     </h4>
@@ -1293,7 +1296,7 @@ export const MultimodalFaultView: React.FC<MultimodalFaultViewProps> = ({
                     </ul>
                   </div>
 
-                  <div className="rounded-md p-4 bg-[#0A0908] border border-[#5E503F]/55">
+                  <div className="rounded-xl p-4 bg-[#0A0908] border border-[#5E503F]/55">
                     <h4 className="font-mono-tabular text-[11px] uppercase text-[#C68B45] font-semibold">
                       Possible Explanations
                     </h4>
@@ -1304,7 +1307,7 @@ export const MultimodalFaultView: React.FC<MultimodalFaultViewProps> = ({
                     </ul>
                   </div>
 
-                  <div className="rounded-md p-4 bg-[#0A0908] border border-[#5E503F]/55">
+                  <div className="rounded-xl p-4 bg-[#0A0908] border border-[#5E503F]/55">
                     <h4 className="font-mono-tabular text-[11px] uppercase text-[#E07A86] font-semibold">
                       Missing Information
                     </h4>
@@ -1315,7 +1318,7 @@ export const MultimodalFaultView: React.FC<MultimodalFaultViewProps> = ({
                     </ul>
                   </div>
 
-                  <div className="rounded-md p-4 bg-[#0A0908] border border-[#5E503F]/55">
+                  <div className="rounded-xl p-4 bg-[#0A0908] border border-[#5E503F]/55">
                     <h4 className="font-mono-tabular text-[11px] uppercase text-[#F2F4F3] font-semibold">
                       Diagnostic Limitations
                     </h4>
@@ -1333,7 +1336,7 @@ export const MultimodalFaultView: React.FC<MultimodalFaultViewProps> = ({
                       OEM-Scoped Technical References ({p8LogResult.relevantTechnicalReferences.length})
                     </h4>
                     {p8LogResult.relevantTechnicalReferences.map((ref, i) => (
-                      <div key={i} className="rounded-md p-3 bg-[#0A0908] border border-[#5E503F]/55 text-xs space-y-1">
+                      <div key={i} className="rounded-xl p-3 bg-[#0A0908] border border-[#5E503F]/55 text-xs space-y-1">
                         <div className="flex flex-wrap items-center justify-between gap-2 font-mono-tabular text-[11px]">
                           <span className="text-[#A9927D]">
                             {ref.title} · p.{ref.pageNumber} · {ref.sectionHeading}
@@ -1351,7 +1354,7 @@ export const MultimodalFaultView: React.FC<MultimodalFaultViewProps> = ({
             )}
 
             {p8LogHistory.length > 0 && (
-              <div className="ff-panel rounded-lg p-5 space-y-3">
+              <div className="ff-panel rounded-2xl p-5 space-y-3">
                 <h3 className="font-display text-sm font-semibold text-[#F2F4F3] flex items-center gap-2">
                   <History className="w-4 h-4 text-[#A9927D]" />
                   Persisted Error Log History ({p8LogHistory.length})

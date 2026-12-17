@@ -2,9 +2,7 @@ import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useStat
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import {
   Activity,
-  AlertTriangle,
   BarChart3,
-  Bell,
   BookOpen,
   Box,
   ChevronDown,
@@ -15,16 +13,10 @@ import {
   FileSearch,
   FileText,
   History,
-  LayoutDashboard,
-  LogIn,
-  LogOut,
-  Menu,
-  Search,
+  Home,
   Server,
   Settings,
-  ShieldCheck,
   Sparkles,
-  UserCheck,
   Wrench,
   X,
 } from 'lucide-react';
@@ -38,10 +30,12 @@ import {
   MultimodalDiagnosisResult,
   Phase2DataSource,
   Phase2EquipmentType,
+  PredictiveInsightRecord,
   ProposedWorkOrderAction,
   SavedEquipmentRecord,
   SimulationScenarioId,
   StoredFaultEventRecord,
+  SystemOverviewResponse,
   TelemetryPoint,
   UserPersona,
   UserProfileRecord,
@@ -65,9 +59,11 @@ import {
 import {
   createSavedEquipment,
   fetchCurrentUserProfile,
+  fetchPredictiveInsights,
   fetchSavedEquipment,
   fetchStoredFaultEvents,
   fetchStoredMaintenanceHistory,
+  fetchSystemOverview,
   updateEquipmentStatus,
   updateSavedEquipment,
 } from './lib/apiClient';
@@ -90,6 +86,12 @@ import {
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { WorkspaceSkeleton } from './components/ui/Skeleton';
 import { ToastProvider, useToast } from './components/ui/ToastContext';
+import { ConfirmDialog } from './components/ui/ConfirmDialog';
+import { AppHeader } from './components/layout/AppHeader';
+import { AppBottomNav } from './components/layout/AppBottomNav';
+import { AppSearchModal } from './components/layout/AppSearchModal';
+import { OperatorProfileModal } from './components/layout/OperatorProfileModal';
+import type { AgentWorkbenchTab } from './components/views/AutonomousAgentView';
 
 const HeroOverviewView = lazy(() =>
   import('./components/views/HeroOverviewView').then((m) => ({ default: m.HeroOverviewView }))
@@ -133,8 +135,8 @@ const NAV_GROUPS: Array<{ title: string; items: NavItem[] }> = [
   {
     title: 'OVERVIEW',
     items: [
-      { id: 'command', section: 'Overview', label: 'Command Center', icon: LayoutDashboard },
-      { id: 'hero', section: 'Overview', label: 'Site Overview', icon: Sparkles },
+      { id: 'command', section: 'Overview', label: 'Home Hub', icon: Home },
+      { id: 'hero', section: 'Overview', label: '3D Site Showcase', icon: Sparkles },
     ],
   },
   {
@@ -199,14 +201,18 @@ function computeAllAnomalies(assets: EquipmentAsset[]): AnomalyRecord[] {
 
 function FieldFixWorkspace() {
   const { pushToast } = useToast();
-  const [activeModule, setActiveModule] = useState<ModuleId>('hero');
+  const [activeModule, setActiveModule] = useState<ModuleId>('command');
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
+  const [profileModalOpen, setProfileModalOpen] = useState(false);
+  const [signOutConfirmOpen, setSignOutConfirmOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [searchFocused, setSearchFocused] = useState(false);
   const [preselectedReportId, setPreselectedReportId] = useState<string | null>(null);
+  const [agentInitialTab, setAgentInitialTab] = useState<AgentWorkbenchTab>('copilot');
   const searchInputRef = useRef<HTMLInputElement>(null);
 
   const [reducedMotion, setReducedMotion] = useState<boolean>(() => {
@@ -230,6 +236,8 @@ function FieldFixWorkspace() {
   const [savedEquipment, setSavedEquipment] = useState<SavedEquipmentRecord[]>([]);
   const [savedFaultEvents, setSavedFaultEvents] = useState<StoredFaultEventRecord[]>([]);
   const [maintenanceHistory, setMaintenanceHistory] = useState<MaintenanceHistoryRecord[]>([]);
+  const [systemOverview, setSystemOverview] = useState<SystemOverviewResponse | null>(null);
+  const [predictiveInsights, setPredictiveInsights] = useState<PredictiveInsightRecord[]>([]);
   const [cloudLoading, setCloudLoading] = useState<boolean>(false);
   const [cloudError, setCloudError] = useState<string | null>(null);
 
@@ -286,14 +294,18 @@ function FieldFixWorkspace() {
     setCloudLoading(true);
     setCloudError(null);
     try {
-      const [eqRes, faultRes, histRes] = await Promise.all([
+      const [eqRes, faultRes, histRes, ovRes, predRes] = await Promise.all([
         fetchSavedEquipment({ limit: 50 }),
         fetchStoredFaultEvents({ limit: 50 }),
         fetchStoredMaintenanceHistory({ limit: 50 }),
+        fetchSystemOverview().catch(() => null),
+        fetchPredictiveInsights().catch(() => ({ insights: [] })),
       ]);
       setSavedEquipment(eqRes.equipment);
       setSavedFaultEvents(faultRes.faultEvents);
       setMaintenanceHistory(histRes.maintenanceHistory);
+      if (ovRes) setSystemOverview(ovRes);
+      if (predRes?.insights) setPredictiveInsights(predRes.insights);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Unable to load Firestore records.';
       setCloudError(msg);
@@ -320,6 +332,8 @@ function FieldFixWorkspace() {
         setSavedEquipment([]);
         setSavedFaultEvents([]);
         setMaintenanceHistory([]);
+        setSystemOverview(null);
+        setPredictiveInsights([]);
         setCloudError(null);
         return;
       }
@@ -343,16 +357,20 @@ function FieldFixWorkspace() {
         }
 
         await seedInitialEquipmentInFirestore(createInitialAssets());
-        const [remote, eqRes, faultRes, histRes] = await Promise.all([
+        const [remote, eqRes, faultRes, histRes, ovRes, predRes] = await Promise.all([
           loadUserRecordsFromFirestore(),
           fetchSavedEquipment({ limit: 50 }),
           fetchStoredFaultEvents({ limit: 50 }),
           fetchStoredMaintenanceHistory({ limit: 50 }),
+          fetchSystemOverview().catch(() => null),
+          fetchPredictiveInsights().catch(() => ({ insights: [] })),
         ]);
 
         setSavedEquipment(eqRes.equipment);
         setSavedFaultEvents(faultRes.faultEvents);
         setMaintenanceHistory(histRes.maintenanceHistory);
+        if (ovRes) setSystemOverview(ovRes);
+        if (predRes?.insights) setPredictiveInsights(predRes.insights);
 
         if (remote.workOrders.length > 0) {
           setWorkOrders(
@@ -530,6 +548,8 @@ function FieldFixWorkspace() {
     setAuthBusy(true);
     try {
       await signOutUser();
+      setSignOutConfirmOpen(false);
+      pushToast({ title: 'Signed out — Local Demo Mode active', tone: 'info' });
     } finally {
       setAuthBusy(false);
     }
@@ -537,6 +557,10 @@ function FieldFixWorkspace() {
 
   const handleSwitchPersona = async (nextPersona: UserPersona) => {
     setPersona(nextPersona);
+    pushToast({
+      title: `Switched to ${nextPersona === 'manager' ? 'Manager' : 'Technician'} view`,
+      tone: 'info',
+    });
     if (user) {
       try {
         await updateUserPersonaInFirestore(user.uid, nextPersona);
@@ -942,30 +966,17 @@ function FieldFixWorkspace() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
 
+  const handleOpenAgentTab = useCallback((tab: AgentWorkbenchTab) => {
+    setAgentInitialTab(tab);
+    setActiveModule('agent');
+    setMobileNavOpen(false);
+    setNotificationsOpen(false);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
+
   const toggleGroupCollapse = useCallback((groupTitle: string) => {
     setCollapsedGroups((prev) => ({ ...prev, [groupTitle]: !prev[groupTitle] }));
   }, []);
-
-  if (activeModule === 'hero') {
-    return (
-      <Suspense fallback={<WorkspaceSkeleton />}>
-        <HeroOverviewView
-          assets={assets}
-          activeAnomalyCount={anomalies.length}
-          openWorkOrderCount={openWorkOrderCount}
-          selectedAssetId={selectedAssetId}
-          selectedComponentId={selectedComponentId}
-          activeScenario={activeScenario}
-          onSelectAsset={handleSelectAsset}
-          onSelectComponent={setSelectedComponentId}
-          onSelectScenario={handleSelectScenario}
-          onNavigate={handleNavClick}
-          onInspectAsset3D={handleInspectAsset3D}
-          onInvestigateWithAgent={handleInvestigateAssetAgent}
-        />
-      </Suspense>
-    );
-  }
 
   return (
     <div
@@ -983,11 +994,11 @@ function FieldFixWorkspace() {
         <div className="h-14 px-3.5 border-b border-[#5E503F]/45 flex items-center justify-between gap-2 shrink-0">
           <button
             type="button"
-            onClick={() => handleNavClick('hero')}
-            title="Return to 3D Site Overview"
+            onClick={() => handleNavClick('command')}
+            title="Home Hub"
             className="flex items-center gap-2.5 text-left hover:opacity-90 transition-opacity cursor-pointer min-w-0"
           >
-            <div className="w-7 h-7 rounded-md shrink-0 bg-[#49111C] border border-[#7A2334] text-[#F2F4F3] flex items-center justify-center font-display font-bold text-xs tracking-tight">
+            <div className="w-8 h-8 rounded-xl shrink-0 bg-[#49111C] border border-[#7A2334] text-[#F2F4F3] flex items-center justify-center font-display font-bold text-xs tracking-tight">
               FF
             </div>
             {!sidebarCollapsed && (
@@ -1007,9 +1018,24 @@ function FieldFixWorkspace() {
             onClick={() => setSidebarCollapsed((v) => !v)}
             aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
             title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-            className="w-7 h-7 rounded-md shrink-0 flex items-center justify-center border border-[#5E503F]/50 bg-[#0A0908] text-[#A9927D] hover:text-[#F2F4F3] hover:border-[#A9927D] cursor-pointer"
+            className="w-8 h-8 rounded-xl shrink-0 flex items-center justify-center border border-[#5E503F]/50 bg-[#0A0908] text-[#A9927D] hover:text-[#F2F4F3] hover:border-[#A9927D] cursor-pointer ff-press"
           >
             {sidebarCollapsed ? <ChevronRight className="w-3.5 h-3.5" /> : <ChevronLeft className="w-3.5 h-3.5" />}
+          </button>
+        </div>
+
+        {/* Prominent 1-Tap AI Copilot Action Button (Krishi Rakshak Sidebar Pattern) */}
+        <div className="px-2.5 pt-3 shrink-0">
+          <button
+            type="button"
+            onClick={() => handleOpenAgentTab('copilot')}
+            title="Ask AI Maintenance Copilot"
+            className={`w-full min-h-[42px] rounded-2xl bg-[#49111C] border border-[#7A2334] hover:bg-[#631826] text-[#F2F4F3] flex items-center ${
+              sidebarCollapsed ? 'justify-center px-2' : 'justify-center gap-2 px-3'
+            } text-xs font-semibold transition-colors cursor-pointer ff-press`}
+          >
+            <Sparkles className="w-4 h-4 text-[#D96B7D] shrink-0" />
+            {!sidebarCollapsed && <span>AI Maintenance Copilot</span>}
           </button>
         </div>
 
@@ -1050,9 +1076,9 @@ function FieldFixWorkspace() {
                           onClick={() => handleNavClick(item.id)}
                           title={item.label}
                           aria-current={isActive ? 'page' : undefined}
-                          className={`w-full min-h-[38px] flex items-center ${
-                            sidebarCollapsed ? 'justify-center px-2' : 'justify-between px-2.5'
-                          } py-1.5 rounded-md text-[13px] transition-colors border cursor-pointer ${
+                          className={`w-full min-h-[40px] flex items-center ${
+                            sidebarCollapsed ? 'justify-center px-2' : 'justify-between px-3'
+                          } py-2 rounded-xl text-[13px] transition-colors border cursor-pointer ff-press ${
                             isActive
                               ? 'bg-[#181412] border-[#5E503F]/75 text-[#F2F4F3] font-medium shadow-sm'
                               : 'border-transparent text-[#A9927D] hover:bg-[#181412]/60 hover:text-[#F2F4F3]'
@@ -1112,13 +1138,13 @@ function FieldFixWorkspace() {
       {mobileNavOpen && (
         <div className="fixed inset-0 z-50 lg:hidden flex no-print">
           <div
-            className="fixed inset-0 bg-[#0A0908]/85"
+            className="fixed inset-0 bg-[#0A0908]/85 backdrop-blur-xs"
             onClick={() => setMobileNavOpen(false)}
           />
-          <div className="relative z-10 w-72 max-w-[85vw] bg-[#12100E] border-r border-[#5E503F]/50 flex flex-col h-full">
+          <div className="relative z-10 w-72 max-w-[85vw] bg-[#12100E] border-r border-[#5E503F]/50 flex flex-col h-full pt-safe pb-safe">
             <div className="h-14 px-4 border-b border-[#5E503F]/45 flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <div className="w-7 h-7 rounded-md bg-[#49111C] border border-[#7A2334] text-[#F2F4F3] flex items-center justify-center font-display font-bold text-xs">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-xl bg-[#49111C] border border-[#7A2334] text-[#F2F4F3] flex items-center justify-center font-display font-bold text-xs">
                   FF
                 </div>
                 <span className="font-display font-bold text-sm text-[#F2F4F3]">
@@ -1128,7 +1154,7 @@ function FieldFixWorkspace() {
               <button
                 type="button"
                 onClick={() => setMobileNavOpen(false)}
-                className="min-w-[40px] min-h-[40px] flex items-center justify-center text-[#A9927D] hover:text-[#F2F4F3] cursor-pointer"
+                className="min-w-[40px] min-h-[40px] rounded-xl flex items-center justify-center text-[#A9927D] hover:text-[#F2F4F3] cursor-pointer ff-press"
                 aria-label="Close navigation menu"
               >
                 <X className="w-5 h-5" />
@@ -1149,7 +1175,7 @@ function FieldFixWorkspace() {
                         key={item.id}
                         type="button"
                         onClick={() => handleNavClick(item.id)}
-                        className={`w-full min-h-[42px] flex items-center justify-between px-3 py-2 rounded-md text-sm border cursor-pointer ${
+                        className={`w-full min-h-[44px] flex items-center justify-between px-3 py-2 rounded-xl text-sm border cursor-pointer ff-press ${
                           isActive
                             ? 'bg-[#181412] border-[#5E503F]/75 text-[#F2F4F3] font-medium'
                             : 'border-transparent text-[#A9927D] hover:bg-[#181412]/60 hover:text-[#F2F4F3]'
@@ -1166,9 +1192,20 @@ function FieldFixWorkspace() {
               ))}
             </nav>
 
-            <div className="p-4 border-t border-[#5E503F]/45 text-xs text-[#A9927D] space-y-1 bg-[#0A0908]/60">
-              <div>Role: {persona === 'manager' ? 'Fleet Manager' : 'Field Technician'}</div>
-              <div>Mode: {user ? `Synced (${user.email})` : 'Local Demo Mode'}</div>
+            <div className="p-3.5 border-t border-[#5E503F]/45 text-xs text-[#A9927D] space-y-2 bg-[#0A0908]/60">
+              <div className="flex items-center justify-between gap-2">
+                <span>Role: {persona === 'manager' ? 'Fleet Manager' : 'Field Technician'}</span>
+                <button
+                  type="button"
+                  onClick={() => handleSwitchPersona(persona === 'manager' ? 'technician' : 'manager')}
+                  className="px-2.5 py-1 rounded-lg border border-[#5E503F]/60 bg-[#181412] text-[11px] text-[#F2F4F3] cursor-pointer ff-press"
+                >
+                  Switch
+                </button>
+              </div>
+              <div className="text-[11px] text-[#8A7A68] truncate">
+                {user ? `Synced (${user.email})` : 'Local Demo Mode'}
+              </div>
             </div>
           </div>
         </div>
@@ -1176,262 +1213,51 @@ function FieldFixWorkspace() {
 
       {/* MAIN CONTENT COLUMN */}
       <div className="flex-1 min-w-0 flex flex-col">
-        {/* TOP MOBBIN BAR: Breadcrumb + Working Global Search + Notifications + Persona + Auth */}
-        <header className="sticky top-0 z-30 h-14 bg-[#12100E] border-b border-[#5E503F]/45 px-4 lg:px-8 flex items-center justify-between gap-3 no-print">
-          <div className="flex items-center gap-3 min-w-0">
-            <button
-              type="button"
-              onClick={() => setMobileNavOpen(true)}
-              className="lg:hidden min-w-[38px] min-h-[38px] rounded-md flex items-center justify-center text-[#F2F4F3] hover:text-[#A9927D] border border-[#5E503F]/60 bg-[#0A0908] cursor-pointer"
-              aria-label="Open navigation"
-            >
-              <Menu className="w-4 h-4" />
-            </button>
-
-            <div className="flex items-center gap-1.5 min-w-0 text-xs sm:text-sm">
-              <span className="hidden md:inline text-[#8A7A68]">FieldFix AI</span>
-              <span className="hidden md:inline text-[#5E503F]">/</span>
-              <span className="hidden sm:inline text-[#A9927D]">{activeNav.section}</span>
-              <span className="hidden sm:inline text-[#5E503F]">/</span>
-              <h1 className="font-semibold text-[#F2F4F3] truncate">{activeNav.label}</h1>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
-            {/* Global Search Bar */}
-            <div className="relative hidden md:block w-56 xl:w-68">
-              <Search className="w-3.5 h-3.5 text-[#8A7A68] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
-                ref={searchInputRef}
-                type="search"
-                value={searchQuery}
-                onFocus={() => setSearchFocused(true)}
-                onBlur={() => {
-                  setTimeout(() => setSearchFocused(false), 180);
-                }}
-                onChange={(e) => {
-                  setSearchQuery(e.target.value);
-                  setSearchFocused(true);
-                }}
-                placeholder="Search assets, orders..."
-                aria-label="Global workspace search"
-                className="w-full h-9 pl-8 pr-12 rounded-md bg-[#0A0908] border border-[#5E503F]/55 text-xs text-[#F2F4F3] placeholder:text-[#8A7A68] focus:outline-none focus:border-[#A9927D]"
-              />
-              <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 font-mono-tabular text-[10px] text-[#8A7A68] border border-[#5E503F]/50 rounded px-1 py-0.5">
-                ⌘K
-              </span>
-
-              {searchFocused && searchQuery.trim().length > 0 && (
-                <div className="absolute left-0 right-0 mt-1.5 bg-[#12100E] border border-[#5E503F]/75 rounded-md shadow-2xl shadow-black/75 z-50 max-h-80 overflow-y-auto divide-y divide-[#5E503F]/35">
-                  {searchResults.length === 0 ? (
-                    <div className="px-3.5 py-4 text-xs text-[#8A7A68] text-center">
-                      No matching modules, equipment, or records.
-                    </div>
-                  ) : (
-                    searchResults.map((res) => (
-                      <button
-                        key={res.id}
-                        type="button"
-                        onMouseDown={(e) => {
-                          e.preventDefault();
-                          res.action();
-                        }}
-                        className="w-full text-left px-3 py-2.5 hover:bg-[#181412] transition-colors cursor-pointer"
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-xs font-medium text-[#F2F4F3] truncate">{res.title}</span>
-                          <span className="font-mono-tabular text-[9px] text-[#A9927D] shrink-0">
-                            {res.kind}
-                          </span>
-                        </div>
-                        <p className="text-[11px] text-[#8A7A68] truncate">{res.subtitle}</p>
-                      </button>
-                    ))
-                  )}
-                </div>
-              )}
-            </div>
-
-            {/* Notification Center Popover */}
-            <div className="relative">
-              <button
-                type="button"
-                onClick={() => setNotificationsOpen((v) => !v)}
-                aria-label="Toggle workspace notifications"
-                aria-expanded={notificationsOpen}
-                className="min-w-[38px] h-9 px-2.5 rounded-md flex items-center gap-1.5 border border-[#5E503F]/55 bg-[#0A0908] text-xs text-[#A9927D] hover:text-[#F2F4F3] hover:border-[#A9927D] transition-colors cursor-pointer"
-              >
-                <Bell className={`w-3.5 h-3.5 ${totalAlertCount > 0 ? 'text-[#C84B59]' : 'text-[#A9927D]'}`} />
-                <span className="font-mono-tabular text-[11px] text-[#F2F4F3]">{totalAlertCount}</span>
-              </button>
-
-              {notificationsOpen && (
-                <div className="absolute right-0 mt-2 w-80 max-w-[90vw] bg-[#12100E] border border-[#5E503F]/75 rounded-md shadow-2xl shadow-black/75 z-50">
-                  <div className="px-3.5 py-2.5 border-b border-[#5E503F]/45 flex items-center justify-between">
-                    <span className="font-mono-tabular text-[11px] uppercase text-[#A9927D]">
-                      Operational Alerts ({totalAlertCount})
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setNotificationsOpen(false)}
-                      className="text-[#8A7A68] hover:text-[#F2F4F3] cursor-pointer"
-                      aria-label="Close notifications"
-                    >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                  <div className="max-h-72 overflow-y-auto divide-y divide-[#5E503F]/35">
-                    {anomalies.map((an) => (
-                      <button
-                        key={an.id}
-                        type="button"
-                        onClick={() => handleNavClick('monitoring')}
-                        className="w-full text-left px-3.5 py-2.5 hover:bg-[#181412] transition-colors cursor-pointer space-y-0.5"
-                      >
-                        <div className="flex items-center justify-between font-mono-tabular text-[10px]">
-                          <span className="text-[#E07A86] font-semibold">SIM ALERT · {an.assetId.toUpperCase()}</span>
-                          <span className="text-[#8A7A68]">{an.severity.toUpperCase()}</span>
-                        </div>
-                        <p className="text-xs text-[#F2F4F3] truncate">{an.ruleTriggered}</p>
-                      </button>
-                    ))}
-                    {savedFaultEvents
-                      .filter((f) => f.status !== 'resolved' && f.eventStatus !== 'RESOLVED')
-                      .slice(0, 4)
-                      .map((f) => (
-                        <button
-                          key={f.faultId}
-                          type="button"
-                          onClick={() => handleNavClick('multimodal')}
-                          className="w-full text-left px-3.5 py-2.5 hover:bg-[#181412] transition-colors cursor-pointer space-y-0.5"
-                        >
-                          <div className="flex items-center justify-between font-mono-tabular text-[10px]">
-                            <span className="text-[#C68B45] font-semibold">FAULT EVENT · {f.severity}</span>
-                            <span className="text-[#8A7A68]">{f.status}</span>
-                          </div>
-                          <p className="text-xs text-[#F2F4F3] truncate">{f.faultCategory}</p>
-                        </button>
-                      ))}
-                    {totalAlertCount === 0 && (
-                      <div className="px-3.5 py-5 text-center text-xs text-[#A9927D]">
-                        All monitored telemetry &amp; cloud fault queues are nominal.
-                      </div>
-                    )}
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* Role Switcher */}
-            <div
-              className="hidden sm:flex items-center rounded-md border border-[#5E503F]/55 bg-[#0A0908] text-xs p-0.5"
-              role="group"
-              aria-label="Workspace Persona Switcher"
-            >
-              <button
-                type="button"
-                onClick={() => {
-                  handleSwitchPersona('manager');
-                  pushToast({ title: 'Switched to Manager view', tone: 'info' });
-                }}
-                className={`px-2.5 py-1 rounded transition-colors cursor-pointer ${
-                  persona === 'manager'
-                    ? 'bg-[#49111C] text-[#F2F4F3] font-medium'
-                    : 'text-[#A9927D] hover:text-[#F2F4F3]'
-                }`}
-              >
-                Manager
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  handleSwitchPersona('technician');
-                  pushToast({ title: 'Switched to Technician view', tone: 'info' });
-                }}
-                className={`px-2.5 py-1 rounded transition-colors cursor-pointer ${
-                  persona === 'technician'
-                    ? 'bg-[#49111C] text-[#F2F4F3] font-medium'
-                    : 'text-[#A9927D] hover:text-[#F2F4F3]'
-                }`}
-              >
-                Technician
-              </button>
-            </div>
-
-            {/* Auth Control */}
-            {!authReady ? (
-              <span className="text-xs font-mono-tabular text-[#8A7A68] px-2">
-                Checking auth...
-              </span>
-            ) : user ? (
-              <div className="flex items-center gap-2">
-                <div className="hidden xl:flex items-center gap-1.5 h-9 px-2.5 rounded-md border border-[#5E503F]/55 bg-[#0A0908] text-xs text-[#F2F4F3]">
-                  <ShieldCheck className="w-3.5 h-3.5 text-[#6B9E78]" />
-                  <span className="max-w-[130px] truncate">{user.displayName || user.email}</span>
-                </div>
-                <button
-                  type="button"
-                  onClick={handleSignOut}
-                  disabled={authBusy}
-                  className="ff-btn-secondary h-9 inline-flex items-center gap-1.5 px-2.5 text-xs"
-                >
-                  <LogOut className="w-3.5 h-3.5" />
-                  <span className="hidden sm:inline">Sign Out</span>
-                </button>
-              </div>
-            ) : (
-              <button
-                type="button"
-                onClick={handleSignIn}
-                disabled={authBusy}
-                className="ff-btn-primary h-9 inline-flex items-center gap-1.5 px-3 text-xs"
-              >
-                <LogIn className="w-3.5 h-3.5" />
-                <span>{authBusy ? 'Signing in...' : 'Sign in'}</span>
-              </button>
-            )}
-          </div>
-        </header>
-
-        {/* TRANSPARENT LOCAL DEMO MODE / AUTH NOTICE STRIP */}
-        {authReady && !user && (
-          <div className="bg-[#12100E] border-b border-[#5E503F]/45 px-4 lg:px-8 py-2 flex flex-wrap items-center justify-between gap-2 text-xs no-print">
-            <div className="flex items-center gap-2 text-[#A9927D]">
-              <UserCheck className="w-3.5 h-3.5 text-[#C68B45] shrink-0" />
-              <span>
-                <strong className="text-[#C68B45]">LOCAL DEMO MODE</strong> — Changes stay in this
-                browser only until you sign in with Google for Cloud Firestore persistence.
-              </span>
-            </div>
-            <div className="flex sm:hidden items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => handleSwitchPersona(persona === 'manager' ? 'technician' : 'manager')}
-                className="px-2 py-0.5 rounded border border-[#5E503F]/60 bg-[#181412] text-[#F2F4F3] cursor-pointer"
-              >
-                Role: {persona === 'manager' ? 'Manager' : 'Technician'}
-              </button>
-            </div>
-          </div>
-        )}
-
-        {authNotice && (
-          <div className="bg-[#49111C]/35 border-b border-[#C84B59]/50 px-4 lg:px-8 py-2 flex items-center justify-between text-xs text-[#F2F4F3] no-print">
-            <span>{authNotice}</span>
-            <button
-              type="button"
-              onClick={() => setAuthNotice(null)}
-              className="underline text-[#A9927D] hover:text-[#F2F4F3] cursor-pointer"
-            >
-              Dismiss
-            </button>
-          </div>
-        )}
+        <AppHeader
+          activeModule={activeModule}
+          activeSectionLabel={activeNav.section}
+          activeModuleLabel={activeNav.label}
+          searchQuery={searchQuery}
+          searchFocused={searchFocused}
+          searchInputRef={searchInputRef}
+          searchResults={searchResults}
+          onSearchQueryChange={setSearchQuery}
+          onSearchFocusChange={setSearchFocused}
+          onOpenMobileSearch={() => setMobileSearchOpen(true)}
+          onOpenMobileDrawer={() => setMobileNavOpen(true)}
+          onOpenProfileModal={() => setProfileModalOpen(true)}
+          totalAlertCount={totalAlertCount}
+          notificationsOpen={notificationsOpen}
+          onToggleNotifications={() => setNotificationsOpen((v) => !v)}
+          onCloseNotifications={() => setNotificationsOpen(false)}
+          anomalies={anomalies}
+          savedFaultEvents={savedFaultEvents}
+          onNavigateModule={handleNavClick}
+          persona={persona}
+          authReady={authReady}
+          userEmail={user?.email || null}
+          userDisplayName={user?.displayName || null}
+          isAuthenticated={Boolean(user)}
+        />
 
         {/* ACTIVE MODULE VIEWPORT */}
-        <main className="flex-1 min-w-0">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
-            <Suspense fallback={<WorkspaceSkeleton />}>
+        <main className="flex-1 min-w-0 pb-24 lg:pb-8">
+          <div className="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 pt-4 sm:pt-6 space-y-4">
+            {authNotice && (
+              <div className="rounded-2xl bg-[#49111C]/35 border border-[#C84B59]/50 px-4 py-2.5 flex items-center justify-between gap-3 text-xs text-[#F2F4F3] no-print">
+                <span>{authNotice}</span>
+                <button
+                  type="button"
+                  onClick={() => setAuthNotice(null)}
+                  className="underline text-[#A9927D] hover:text-[#F2F4F3] cursor-pointer shrink-0"
+                >
+                  Dismiss
+                </button>
+              </div>
+            )}
+
+            <div key={activeModule} className={reducedMotion ? '' : 'ff-view-enter'}>
+              <Suspense fallback={<WorkspaceSkeleton />}>
               {activeModule === 'command' && (
                 <CommandCenterView
                   assets={assets}
@@ -1441,20 +1267,35 @@ function FieldFixWorkspace() {
                   persona={persona}
                   activeScenario={activeScenario}
                   isAuthenticated={Boolean(user)}
-                  userProfile={userProfile}
+                  userDisplayName={user?.displayName || null}
                   savedEquipment={savedEquipment}
                   savedFaultEvents={savedFaultEvents}
+                  systemOverview={systemOverview}
+                  predictiveInsights={predictiveInsights}
                   cloudLoading={cloudLoading}
-                  cloudError={cloudError}
                   onSignIn={handleSignIn}
                   onRefreshCloudData={refreshCloudData}
-                  onCreateEquipment={handleCreateEquipment}
-                  onUpdateEquipment={handleUpdateEquipment}
-                  onUpdateEquipmentStatus={handleUpdateEquipmentStatus}
                   onSelectScenario={handleSelectScenario}
-                  onInspectAsset3D={handleInspectAsset3D}
-                  onInvestigateAssetAgent={(assetId) => handleInvestigateAssetAgent(assetId)}
                   onNavigate={handleNavClick}
+                  onOpenAgentTab={handleOpenAgentTab}
+                />
+              )}
+
+              {activeModule === 'hero' && (
+                <HeroOverviewView
+                  assets={assets}
+                  activeAnomalyCount={anomalies.length}
+                  openWorkOrderCount={openWorkOrderCount}
+                  selectedAssetId={selectedAssetId}
+                  selectedComponentId={selectedComponentId}
+                  activeScenario={activeScenario}
+                  onSelectAsset={handleSelectAsset}
+                  onSelectComponent={setSelectedComponentId}
+                  onSelectScenario={handleSelectScenario}
+                  onNavigate={handleNavClick}
+                  onInspectAsset3D={handleInspectAsset3D}
+                  onInvestigateWithAgent={handleInvestigateAssetAgent}
+                  onBack={() => handleNavClick('command')}
                 />
               )}
 
@@ -1471,6 +1312,7 @@ function FieldFixWorkspace() {
                   onUpdateEquipmentStatus={handleUpdateEquipmentStatus}
                   onInspectAsset3D={handleInspectAsset3D}
                   onInvestigateAssetAgent={(assetId) => handleInvestigateAssetAgent(assetId)}
+                  onBack={() => handleNavClick('command')}
                 />
               )}
 
@@ -1483,9 +1325,18 @@ function FieldFixWorkspace() {
                   selectedAssetId={selectedAssetId}
                   selectedComponentId={selectedComponentId}
                   initialPrompt={agentInitialPrompt}
+                  initialTab={agentInitialTab}
+                  isAuthenticated={Boolean(user)}
+                  savedEquipment={savedEquipment}
+                  savedFaultEvents={savedFaultEvents}
+                  cloudLoading={cloudLoading}
+                  onSignIn={handleSignIn}
+                  onRefreshCloudData={refreshCloudData}
+                  onNavigate={handleNavClick}
                   onClearInitialPrompt={() => setAgentInitialPrompt(null)}
                   onSelectAsset={handleSelectAsset}
                   onApproveWorkOrderProposal={handleApproveWorkOrderProposal}
+                  onBack={() => handleNavClick('command')}
                 />
               )}
 
@@ -1499,6 +1350,7 @@ function FieldFixWorkspace() {
                   onSelectAsset={handleSelectAsset}
                   onSaveDiagnosis={handleSaveDiagnosis}
                   onCreateWorkOrderFromDiagnosis={handleCreateWorkOrderFromDiagnosis}
+                  onBack={() => handleNavClick('command')}
                 />
               )}
 
@@ -1521,6 +1373,7 @@ function FieldFixWorkspace() {
                   onResetSim={handleResetSimulation}
                   onManualTelemetrySubmit={handleManualTelemetrySubmit}
                   onInvestigateWithAgent={handleInvestigateAssetAgent}
+                  onBack={() => handleNavClick('command')}
                 />
               )}
 
@@ -1529,6 +1382,7 @@ function FieldFixWorkspace() {
                   isAuthenticated={Boolean(user)}
                   savedEquipment={savedEquipment}
                   onDocumentIndexed={handleDocumentIndexed}
+                  onBack={() => handleNavClick('command')}
                 />
               )}
 
@@ -1542,6 +1396,7 @@ function FieldFixWorkspace() {
                     handleNavClick('reports');
                   }}
                   onJumpToReportsCentre={() => handleNavClick('reports')}
+                  onBack={() => handleNavClick('command')}
                 />
               )}
 
@@ -1578,6 +1433,7 @@ function FieldFixWorkspace() {
                   onUpdateWorkOrderStatus={handleUpdateWorkOrderStatus}
                   onToggleChecklistItem={handleToggleChecklistItem}
                   onSaveReport={handleSaveReport}
+                  onBack={() => handleNavClick('command')}
                 />
               )}
 
@@ -1600,12 +1456,56 @@ function FieldFixWorkspace() {
                   onResetSim={handleResetSimulation}
                   onSelectScenario={handleSelectScenario}
                   onToggleReducedMotion={handleToggleReducedMotion}
+                  onBack={() => handleNavClick('command')}
                 />
               )}
             </Suspense>
+            </div>
           </div>
         </main>
       </div>
+
+      <AppBottomNav
+        activeModule={activeModule}
+        alertCount={totalAlertCount}
+        openWorkOrderCount={openWorkOrderCount}
+        onSelectModule={handleNavClick}
+      />
+
+      <AppSearchModal
+        open={mobileSearchOpen}
+        query={searchQuery}
+        results={searchResults}
+        onQueryChange={setSearchQuery}
+        onClose={() => setMobileSearchOpen(false)}
+      />
+
+      <OperatorProfileModal
+        open={profileModalOpen}
+        onClose={() => setProfileModalOpen(false)}
+        isAuthenticated={Boolean(user)}
+        userDisplayName={user?.displayName || null}
+        userEmail={user?.email || null}
+        userProfile={userProfile}
+        persona={persona}
+        firestoreOnline={firestoreOnline}
+        authBusy={authBusy}
+        onSwitchPersona={handleSwitchPersona}
+        onSignIn={handleSignIn}
+        onRequestSignOut={() => setSignOutConfirmOpen(true)}
+        onNavigateModule={handleNavClick}
+      />
+
+      <ConfirmDialog
+        open={signOutConfirmOpen}
+        onCancel={() => setSignOutConfirmOpen(false)}
+        onConfirm={handleSignOut}
+        title="Sign out of FieldFix AI?"
+        description="Your cloud equipment, work orders, and reports stay safely saved in Firestore. Signing out returns this session to Local Demo Mode."
+        confirmLabel="Sign Out"
+        tone="warning"
+        busy={authBusy}
+      />
     </div>
   );
 }

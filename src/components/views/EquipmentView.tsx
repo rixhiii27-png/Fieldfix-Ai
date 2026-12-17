@@ -73,6 +73,7 @@ interface EquipmentViewProps {
   ) => Promise<SavedEquipmentRecord>;
   onInspectAsset3D: (assetId: string) => void;
   onInvestigateAssetAgent: (assetId: string) => void;
+  onBack?: () => void;
 }
 
 const EQUIPMENT_TYPES: Phase2EquipmentType[] = [
@@ -83,7 +84,7 @@ const EQUIPMENT_TYPES: Phase2EquipmentType[] = [
 ];
 
 const INPUT_CLASS =
-  'w-full rounded-md bg-[#0A0908] border border-[#5E503F]/60 px-3 py-2 text-xs text-[#F2F4F3] placeholder:text-[#8A7A68] focus:outline-none focus:border-[#A9927D] transition-colors';
+  'w-full min-h-[42px] rounded-xl bg-[#0A0908] border border-[#5E503F]/60 px-3 py-2 text-xs text-[#F2F4F3] placeholder:text-[#8A7A68] focus:outline-none focus:border-[#A9927D] transition-colors';
 
 export const EquipmentView: React.FC<EquipmentViewProps> = ({
   assets,
@@ -97,6 +98,7 @@ export const EquipmentView: React.FC<EquipmentViewProps> = ({
   onUpdateEquipmentStatus,
   onInspectAsset3D,
   onInvestigateAssetAgent,
+  onBack,
 }) => {
   const { pushToast } = useToast();
   const [searchQuery, setSearchQuery] = useState('');
@@ -297,6 +299,7 @@ export const EquipmentView: React.FC<EquipmentViewProps> = ({
   return (
     <div className="space-y-6">
       <PageHeader
+        onBack={onBack}
         eyebrow="Asset Registry · Solar PV, Inverters & LFP BMS"
         title="Equipment Management & Telemetry Store"
         description="Register field hardware, configure OEM specification bounds, inspect latest readings, and launch 3D Twin or Agent triage."
@@ -343,7 +346,7 @@ export const EquipmentView: React.FC<EquipmentViewProps> = ({
                   ? 'warning'
                   : 'nominal';
             return (
-              <div key={asset.id} className="ff-interactive-card rounded-lg p-4 space-y-3">
+              <div key={asset.id} className="ff-interactive-card rounded-2xl p-4 space-y-3">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <span className="font-mono-tabular text-[11px] text-[#A9927D]">{asset.assetCode}</span>
@@ -372,7 +375,7 @@ export const EquipmentView: React.FC<EquipmentViewProps> = ({
                   <button
                     type="button"
                     onClick={() => onInspectAsset3D(asset.id)}
-                    className="ff-btn-secondary flex-1 min-h-[38px] px-2.5 py-1.5 text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                    className="ff-btn-secondary flex-1 min-h-[40px] px-2.5 py-1.5 text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer"
                   >
                     <Box className="w-3.5 h-3.5 text-[#A9927D]" />
                     3D Twin
@@ -380,7 +383,7 @@ export const EquipmentView: React.FC<EquipmentViewProps> = ({
                   <button
                     type="button"
                     onClick={() => onInvestigateAssetAgent(asset.id)}
-                    className="ff-btn-primary flex-1 min-h-[38px] px-2.5 py-1.5 text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                    className="ff-btn-primary flex-1 min-h-[40px] px-2.5 py-1.5 text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer"
                   >
                     <Cpu className="w-3.5 h-3.5" />
                     Agent Triage
@@ -393,28 +396,28 @@ export const EquipmentView: React.FC<EquipmentViewProps> = ({
       </section>
 
       {/* Firestore Persistent Registry */}
-      <section className="ff-panel rounded-lg p-5 space-y-4">
+      <section className="ff-panel rounded-2xl p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[#5E503F]/45">
           <h2 className="font-display text-base font-semibold text-[#F2F4F3] flex items-center gap-2">
             <Database className="w-4 h-4 text-[#A9927D]" />
             Cloud Firestore Equipment Registry ({savedEquipment.length})
           </h2>
           {isAuthenticated && (
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="relative">
-                <Search className="w-3.5 h-3.5 text-[#8A7A68] absolute left-2.5 top-1/2 -translate-y-1/2" />
+            <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+              <div className="relative flex-1 sm:flex-initial">
+                <Search className="w-3.5 h-3.5 text-[#8A7A68] absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Search equipment..."
-                  className="rounded-md bg-[#0A0908] border border-[#5E503F]/60 pl-8 pr-3 py-1.5 text-xs text-[#F2F4F3] placeholder:text-[#8A7A68] focus:outline-none focus:border-[#A9927D]"
+                  className="w-full min-h-[40px] rounded-xl bg-[#0A0908] border border-[#5E503F]/60 pl-8 pr-3 py-1.5 text-xs text-[#F2F4F3] placeholder:text-[#8A7A68] focus:outline-none focus:border-[#A9927D]"
                 />
               </div>
               <select
                 value={typeFilter}
                 onChange={(e) => setTypeFilter(e.target.value as 'ALL' | Phase2EquipmentType)}
-                className="rounded-md bg-[#0A0908] border border-[#5E503F]/60 px-2.5 py-1.5 text-xs text-[#A9927D] focus:outline-none focus:border-[#A9927D]"
+                className="min-h-[40px] rounded-xl bg-[#0A0908] border border-[#5E503F]/60 px-2.5 py-1.5 text-xs text-[#A9927D] focus:outline-none focus:border-[#A9927D]"
               >
                 <option value="ALL">All Types</option>
                 {EQUIPMENT_TYPES.map((t) => (
@@ -428,7 +431,7 @@ export const EquipmentView: React.FC<EquipmentViewProps> = ({
         </div>
 
         {!isAuthenticated ? (
-          <div className="rounded-lg p-6 border border-dashed border-[#5E503F]/60 bg-[#0A0908]/60 text-center space-y-2.5">
+          <div className="rounded-2xl p-6 border border-dashed border-[#5E503F]/60 bg-[#0A0908]/60 text-center space-y-2.5">
             <p className="text-sm font-semibold text-[#F2F4F3]">
               Sign in with Google to manage persisted equipment records
             </p>
@@ -438,7 +441,7 @@ export const EquipmentView: React.FC<EquipmentViewProps> = ({
             <button
               type="button"
               onClick={onSignIn}
-              className="ff-btn-primary min-h-[40px] px-4 py-2 text-xs cursor-pointer"
+              className="ff-btn-primary min-h-[44px] px-4 py-2 text-xs cursor-pointer"
             >
               Sign in with Google
             </button>
@@ -448,7 +451,7 @@ export const EquipmentView: React.FC<EquipmentViewProps> = ({
             {showForm && (
               <form
                 onSubmit={handleSave}
-                className="rounded-lg p-4 bg-[#0A0908] border border-[#A9927D]/50 space-y-3"
+                className="rounded-2xl p-4 bg-[#0A0908] border border-[#A9927D]/50 space-y-3"
               >
                 <div className="flex items-center justify-between">
                   <h3 className="font-display text-xs font-semibold uppercase tracking-wider text-[#A9927D]">
@@ -579,7 +582,7 @@ export const EquipmentView: React.FC<EquipmentViewProps> = ({
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
               <div className="lg:col-span-7 space-y-2 max-h-[460px] overflow-y-auto pr-1">
                 {filteredSaved.length === 0 ? (
-                  <p className="rounded-lg text-xs text-[#8A7A68] py-6 text-center border border-dashed border-[#5E503F]/60">
+                  <p className="rounded-xl text-xs text-[#8A7A68] py-6 text-center border border-dashed border-[#5E503F]/60">
                     No equipment matches your filter.
                   </p>
                 ) : (
@@ -597,7 +600,7 @@ export const EquipmentView: React.FC<EquipmentViewProps> = ({
                       <div
                         key={eq.equipmentId}
                         onClick={() => setSelectedEqId(eq.equipmentId)}
-                        className={`rounded-md p-3.5 border cursor-pointer transition-colors ${
+                        className={`rounded-xl p-3.5 border cursor-pointer transition-colors ${
                           selected
                             ? 'bg-[#49111C]/35 border-[#7A2334]'
                             : 'bg-[#0A0908] border-[#5E503F]/50 hover:border-[#A9927D]'
@@ -624,7 +627,7 @@ export const EquipmentView: React.FC<EquipmentViewProps> = ({
                                 openEdit(eq);
                               }}
                               aria-label={`Edit ${eq.equipmentName}`}
-                              className="rounded p-1.5 border border-[#5E503F]/60 bg-[#181412] text-[#A9927D] hover:text-[#F2F4F3] hover:border-[#A9927D] cursor-pointer"
+                              className="ff-press rounded-xl p-2 border border-[#5E503F]/60 bg-[#181412] text-[#A9927D] hover:text-[#F2F4F3] hover:border-[#A9927D] cursor-pointer"
                             >
                               <Edit3 className="w-3.5 h-3.5" />
                             </button>
@@ -636,7 +639,7 @@ export const EquipmentView: React.FC<EquipmentViewProps> = ({
                 )}
               </div>
 
-              <div className="lg:col-span-5 rounded-lg bg-[#0A0908] border border-[#5E503F]/55 p-4 space-y-4">
+              <div className="lg:col-span-5 rounded-2xl bg-[#0A0908] border border-[#5E503F]/55 p-4 space-y-4">
                 {activeSaved ? (
                   <>
                     <div className="flex items-start justify-between gap-2 pb-3 border-b border-[#5E503F]/45">
@@ -656,7 +659,7 @@ export const EquipmentView: React.FC<EquipmentViewProps> = ({
                           await onUpdateEquipmentStatus(activeSaved.equipmentId, next);
                           pushToast({ title: `Status updated to ${next}`, tone: 'info' });
                         }}
-                        className="rounded bg-[#181412] border border-[#5E503F]/60 px-2 py-1 text-xs font-mono-tabular text-[#F2F4F3]"
+                        className="min-h-[36px] rounded-xl bg-[#181412] border border-[#5E503F]/60 px-2.5 py-1 text-xs font-mono-tabular text-[#F2F4F3]"
                       >
                         <option value="operational">operational</option>
                         <option value="warning">warning</option>
@@ -673,7 +676,7 @@ export const EquipmentView: React.FC<EquipmentViewProps> = ({
                       {latestLoading ? (
                         <p className="text-[#8A7A68]">Loading reading...</p>
                       ) : latestData?.latest ? (
-                        <div className="rounded-md p-3 bg-[#12100E] border border-[#5E503F]/50 space-y-1.5 font-mono-tabular">
+                        <div className="rounded-xl p-3 bg-[#12100E] border border-[#5E503F]/50 space-y-1.5 font-mono-tabular">
                           <div className="flex justify-between text-[11px]">
                             <span className="text-[#8A7A68]">SOURCE / VALIDATION</span>
                             <span className="text-[#A9927D]">
@@ -712,7 +715,7 @@ export const EquipmentView: React.FC<EquipmentViewProps> = ({
                             step="0.1"
                             value={ingestTemp}
                             onChange={(e) => setIngestTemp(e.target.value)}
-                            className="mt-1 w-full rounded bg-[#12100E] border border-[#5E503F]/60 px-2 py-1.5 text-xs font-mono-tabular text-[#F2F4F3]"
+                            className="mt-1 w-full min-h-[40px] rounded-xl bg-[#12100E] border border-[#5E503F]/60 px-2.5 py-1.5 text-xs font-mono-tabular text-[#F2F4F3]"
                           />
                         </label>
                         <label className="block">
@@ -722,7 +725,7 @@ export const EquipmentView: React.FC<EquipmentViewProps> = ({
                             step="0.1"
                             value={ingestVolt}
                             onChange={(e) => setIngestVolt(e.target.value)}
-                            className="mt-1 w-full rounded bg-[#12100E] border border-[#5E503F]/60 px-2 py-1.5 text-xs font-mono-tabular text-[#F2F4F3]"
+                            className="mt-1 w-full min-h-[40px] rounded-xl bg-[#12100E] border border-[#5E503F]/60 px-2.5 py-1.5 text-xs font-mono-tabular text-[#F2F4F3]"
                           />
                         </label>
                         <label className="block">
@@ -732,14 +735,14 @@ export const EquipmentView: React.FC<EquipmentViewProps> = ({
                             step="0.1"
                             value={ingestCurr}
                             onChange={(e) => setIngestCurr(e.target.value)}
-                            className="mt-1 w-full rounded bg-[#12100E] border border-[#5E503F]/60 px-2 py-1.5 text-xs font-mono-tabular text-[#F2F4F3]"
+                            className="mt-1 w-full min-h-[40px] rounded-xl bg-[#12100E] border border-[#5E503F]/60 px-2.5 py-1.5 text-xs font-mono-tabular text-[#F2F4F3]"
                           />
                         </label>
                       </div>
                       <button
                         type="submit"
                         disabled={ingestBusy}
-                        className="ff-btn-primary w-full min-h-[40px] px-3 py-2 text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                        className="ff-btn-primary w-full min-h-[44px] px-3 py-2 text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
                       >
                         <Send className="w-3.5 h-3.5" />
                         {ingestBusy ? 'Ingesting...' : 'Ingest Reading'}

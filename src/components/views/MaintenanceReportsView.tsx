@@ -23,6 +23,7 @@ import {
 import { Phase6MaintenanceHub } from '../Phase6MaintenanceHub';
 import { ExecutiveIntelligenceDashboard } from '../reports/ExecutiveIntelligenceDashboard';
 import { ReportsCentrePanel } from '../reports/ReportsCentrePanel';
+import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { PageHeader } from '../ui/PageHeader';
 import { StatusBadge } from '../ui/StatusBadge';
 import { getAuthHeader } from '../../lib/firebase';
@@ -52,6 +53,7 @@ interface MaintenanceReportsViewProps {
   onUpdateWorkOrderStatus: (orderId: string, status: WorkOrderRecord['status']) => Promise<void>;
   onToggleChecklistItem: (orderId: string, itemIdx: number) => Promise<void>;
   onSaveReport: (report: MaintenanceReportRecord) => Promise<void>;
+  onBack?: () => void;
 }
 
 const STATUS_COLUMNS: Array<{ id: WorkOrderRecord['status']; label: string }> = [
@@ -82,6 +84,7 @@ export const MaintenanceReportsView: React.FC<MaintenanceReportsViewProps> = ({
   onUpdateWorkOrderStatus,
   onToggleChecklistItem,
   onSaveReport,
+  onBack,
 }) => {
   const [subTab, setSubTab] = useState<MaintenanceSubTab>(defaultSubTab);
   const [preselectedReportId, setPreselectedReportId] = useState<string | null>(initialReportId);
@@ -112,6 +115,8 @@ export const MaintenanceReportsView: React.FC<MaintenanceReportsViewProps> = ({
   const [reportType, setReportType] = useState<MaintenanceReportRecord['reportType']>('fleet_health');
   const [generating, setGenerating] = useState(false);
   const [reportError, setReportError] = useState<string | null>(null);
+  const [pendingCompleteOrder, setPendingCompleteOrder] = useState<WorkOrderRecord | null>(null);
+  const [completingBusy, setCompletingBusy] = useState(false);
 
   const filteredOrders = workOrders.filter((w) => {
     if (priorityFilter !== 'all' && w.priority !== priorityFilter) return false;
@@ -212,10 +217,10 @@ export const MaintenanceReportsView: React.FC<MaintenanceReportsViewProps> = ({
   };
 
   const inputClass =
-    'mt-1 w-full rounded-md bg-[#0A0908] border border-[#5E503F]/60 px-3 py-2 text-xs text-[#F2F4F3] placeholder:text-[#8A7A68] focus:outline-none focus:border-[#A9927D]';
+    'mt-1 w-full min-h-[42px] rounded-xl bg-[#0A0908] border border-[#5E503F]/60 px-3 py-2 text-xs text-[#F2F4F3] placeholder:text-[#8A7A68] focus:outline-none focus:border-[#A9927D]';
 
   const renderMaintenanceHistoryPanel = () => (
-    <div className="ff-panel rounded-lg p-5 space-y-4">
+    <div className="ff-panel rounded-2xl p-5 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#5E503F]/50">
         <div>
           <h2 className="font-display text-base font-semibold text-[#F2F4F3] flex items-center gap-2">
@@ -232,7 +237,7 @@ export const MaintenanceReportsView: React.FC<MaintenanceReportsViewProps> = ({
             type="button"
             disabled={cloudLoading}
             onClick={onRefreshCloudData}
-            className="ff-btn-secondary px-3 py-1.5 text-xs inline-flex items-center gap-1.5 cursor-pointer"
+            className="ff-btn-secondary min-h-[38px] px-3 py-1.5 text-xs inline-flex items-center gap-1.5 cursor-pointer"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${cloudLoading ? 'animate-spin' : ''}`} />
             Refresh
@@ -245,7 +250,7 @@ export const MaintenanceReportsView: React.FC<MaintenanceReportsViewProps> = ({
           Sign in with Google to view persisted maintenance completion records in Cloud Firestore.
         </p>
       ) : cloudError ? (
-        <p className="p-2.5 rounded-md bg-[#49111C]/35 border border-[#C84B59]/50 text-xs text-[#F2F4F3]">
+        <p className="p-2.5 rounded-xl bg-[#49111C]/35 border border-[#C84B59]/50 text-xs text-[#F2F4F3]">
           {cloudError}
         </p>
       ) : cloudLoading && maintenanceHistory.length === 0 ? (
@@ -264,7 +269,7 @@ export const MaintenanceReportsView: React.FC<MaintenanceReportsViewProps> = ({
             {maintenanceHistory.map((h) => (
               <div
                 key={h.historyId}
-                className="p-3.5 rounded-md bg-[#0A0908] border border-[#5E503F]/50 space-y-1.5 text-xs"
+                className="p-3.5 rounded-xl bg-[#0A0908] border border-[#5E503F]/50 space-y-1.5 text-xs"
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-mono-tabular text-[#F2F4F3] font-semibold">
@@ -326,12 +331,13 @@ export const MaintenanceReportsView: React.FC<MaintenanceReportsViewProps> = ({
   return (
     <div className="space-y-8">
       <PageHeader
+        onBack={onBack}
         className="no-print"
         eyebrow="Module 06 · Maintenance Management & Automated Reports"
         title="Work-Order Lifecycle & Compliance Reporting"
         description="Track human-approved maintenance cases, manage preventive checks, and synthesize printable reports strictly from real stored records."
         actions={
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar max-w-full pb-1 sm:pb-0 sm:flex-wrap">
             {(
               [
                 { id: 'intelligence', label: 'Maintenance Intelligence (AI)' },
@@ -345,7 +351,7 @@ export const MaintenanceReportsView: React.FC<MaintenanceReportsViewProps> = ({
                 key={tab.id}
                 type="button"
                 onClick={() => setSubTab(tab.id)}
-                className={`px-3 py-2 rounded-md text-xs font-display font-semibold border transition-colors whitespace-nowrap cursor-pointer ${
+                className={`ff-press min-h-[40px] px-3 py-2 rounded-xl text-xs font-display font-semibold border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   subTab === tab.id
                     ? 'bg-[#49111C] text-[#F2F4F3] border-[#7A2334]'
                     : 'bg-[#181412] text-[#A9927D] border-[#5E503F]/55 hover:border-[#A9927D] hover:text-[#F2F4F3]'
@@ -410,7 +416,7 @@ export const MaintenanceReportsView: React.FC<MaintenanceReportsViewProps> = ({
               <select
                 value={priorityFilter}
                 onChange={(e) => setPriorityFilter(e.target.value)}
-                className="rounded-md bg-[#12100E] border border-[#5E503F]/60 px-3 py-2 text-xs font-mono-tabular text-[#F2F4F3]"
+                className="min-h-[40px] rounded-xl bg-[#12100E] border border-[#5E503F]/60 px-3 py-2 text-xs font-mono-tabular text-[#F2F4F3]"
               >
                 <option value="all">All Priorities</option>
                 <option value="critical">Critical</option>
@@ -421,7 +427,7 @@ export const MaintenanceReportsView: React.FC<MaintenanceReportsViewProps> = ({
               <select
                 value={assetFilter}
                 onChange={(e) => setAssetFilter(e.target.value)}
-                className="rounded-md bg-[#12100E] border border-[#5E503F]/60 px-3 py-2 text-xs font-mono-tabular text-[#F2F4F3]"
+                className="min-h-[40px] rounded-xl bg-[#12100E] border border-[#5E503F]/60 px-3 py-2 text-xs font-mono-tabular text-[#F2F4F3]"
               >
                 <option value="all">All Assets</option>
                 {assets.map((a) => (
@@ -435,7 +441,7 @@ export const MaintenanceReportsView: React.FC<MaintenanceReportsViewProps> = ({
             <button
               type="button"
               onClick={() => setShowNewForm((v) => !v)}
-              className="ff-btn-primary px-4 py-2 text-xs inline-flex items-center gap-1.5 cursor-pointer"
+              className="ff-btn-primary min-h-[42px] px-4 py-2 text-xs inline-flex items-center gap-1.5 cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" />
               New Manual Work Order
@@ -443,7 +449,7 @@ export const MaintenanceReportsView: React.FC<MaintenanceReportsViewProps> = ({
           </div>
 
           {showNewForm && (
-            <form onSubmit={handleManualCreate} className="ff-panel rounded-lg p-5 space-y-4">
+            <form onSubmit={handleManualCreate} className="ff-panel rounded-2xl p-5 space-y-4">
               <h3 className="font-display text-sm font-semibold text-[#F2F4F3]">
                 Create Maintenance Case
               </h3>
@@ -503,16 +509,16 @@ export const MaintenanceReportsView: React.FC<MaintenanceReportsViewProps> = ({
                 value={newDesc}
                 onChange={(e) => setNewDesc(e.target.value)}
                 placeholder="Scope & safe escalation notes..."
-                className="w-full rounded-md bg-[#0A0908] border border-[#5E503F]/60 p-2.5 text-xs text-[#F2F4F3] placeholder:text-[#8A7A68] focus:outline-none focus:border-[#A9927D]"
+                className="w-full rounded-xl bg-[#0A0908] border border-[#5E503F]/60 p-3 text-xs text-[#F2F4F3] placeholder:text-[#8A7A68] focus:outline-none focus:border-[#A9927D]"
               />
               <div className="flex gap-2">
-                <button type="submit" className="ff-btn-primary px-4 py-2 text-xs cursor-pointer">
+                <button type="submit" className="ff-btn-primary min-h-[40px] px-4 py-2 text-xs cursor-pointer">
                   Save Work Order
                 </button>
                 <button
                   type="button"
                   onClick={() => setShowNewForm(false)}
-                  className="ff-btn-secondary px-4 py-2 text-xs cursor-pointer"
+                  className="ff-btn-secondary min-h-[40px] px-4 py-2 text-xs cursor-pointer"
                 >
                   Cancel
                 </button>
@@ -527,7 +533,7 @@ export const MaintenanceReportsView: React.FC<MaintenanceReportsViewProps> = ({
               return (
                 <div
                   key={col.id}
-                  className="ff-panel rounded-lg p-4 flex flex-col gap-3 min-h-[260px]"
+                  className="ff-panel rounded-2xl p-4 flex flex-col gap-3 min-h-[260px]"
                 >
                   <div className="flex items-center justify-between pb-2.5 border-b border-[#5E503F]/50">
                     <h3 className="font-display text-xs font-semibold uppercase tracking-wider text-[#F2F4F3]">
@@ -542,7 +548,7 @@ export const MaintenanceReportsView: React.FC<MaintenanceReportsViewProps> = ({
                     items.map((wo) => (
                       <div
                         key={wo.id}
-                        className="p-3.5 rounded-md bg-[#0A0908] border border-[#5E503F]/50 space-y-2.5"
+                        className="p-3.5 rounded-xl bg-[#0A0908] border border-[#5E503F]/50 space-y-2.5"
                       >
                         <div className="flex items-center justify-between gap-2 font-mono-tabular text-[10px]">
                           <span className="text-[#F2F4F3] font-semibold">{wo.orderCode}</span>
@@ -600,13 +606,15 @@ export const MaintenanceReportsView: React.FC<MaintenanceReportsViewProps> = ({
                           {wo.status !== 'completed' ? (
                             <select
                               value={wo.status}
-                              onChange={(e) =>
-                                onUpdateWorkOrderStatus(
-                                  wo.id,
-                                  e.target.value as WorkOrderRecord['status']
-                                )
-                              }
-                              className="rounded bg-[#181412] border border-[#5E503F]/60 px-2 py-1 text-[10px] font-mono-tabular text-[#F2F4F3]"
+                              onChange={(e) => {
+                                const next = e.target.value as WorkOrderRecord['status'];
+                                if (next === 'completed') {
+                                  setPendingCompleteOrder(wo);
+                                } else {
+                                  onUpdateWorkOrderStatus(wo.id, next);
+                                }
+                              }}
+                              className="min-h-[36px] rounded-xl bg-[#181412] border border-[#5E503F]/60 px-2.5 py-1 text-[10px] font-mono-tabular text-[#F2F4F3]"
                             >
                               {STATUS_COLUMNS.map((st) => (
                                 <option key={st.id} value={st.id}>
@@ -629,7 +637,7 @@ export const MaintenanceReportsView: React.FC<MaintenanceReportsViewProps> = ({
           </div>
 
           {/* Preventive Maintenance Schedule */}
-          <div className="ff-panel rounded-lg p-5 space-y-3">
+          <div className="ff-panel rounded-2xl p-5 space-y-3">
             <h2 className="font-display text-base font-semibold text-[#F2F4F3] flex items-center gap-2">
               <Calendar className="w-4 h-4 text-[#A9927D]" />
               Preventive Maintenance Schedule
@@ -640,7 +648,7 @@ export const MaintenanceReportsView: React.FC<MaintenanceReportsViewProps> = ({
               {preventiveSchedule.map((pm) => (
                 <div
                   key={pm.id}
-                  className="p-3.5 rounded-md bg-[#0A0908] border border-[#5E503F]/50 space-y-1.5 text-xs"
+                  className="p-3.5 rounded-xl bg-[#0A0908] border border-[#5E503F]/50 space-y-1.5 text-xs"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-medium text-[#F2F4F3]">{pm.assetName}</span>
@@ -708,6 +716,32 @@ export const MaintenanceReportsView: React.FC<MaintenanceReportsViewProps> = ({
           preselectedReportId={preselectedReportId}
         />
       )}
+
+      <ConfirmDialog
+        open={Boolean(pendingCompleteOrder)}
+        onCancel={() => {
+          if (!completingBusy) setPendingCompleteOrder(null);
+        }}
+        onConfirm={async () => {
+          if (!pendingCompleteOrder) return;
+          setCompletingBusy(true);
+          try {
+            await onUpdateWorkOrderStatus(pendingCompleteOrder.id, 'completed');
+          } finally {
+            setCompletingBusy(false);
+            setPendingCompleteOrder(null);
+          }
+        }}
+        title="Mark Work Order Completed?"
+        description={
+          pendingCompleteOrder
+            ? `Completing ${pendingCompleteOrder.orderCode} (${pendingCompleteOrder.title}) locks checklist edits and appends an immutable Maintenance History audit entry in Firestore.`
+            : ''
+        }
+        confirmLabel="Mark Completed"
+        tone="primary"
+        busy={completingBusy}
+      />
     </div>
   );
 };

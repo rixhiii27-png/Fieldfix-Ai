@@ -53,6 +53,7 @@ html {
   color: var(--ff-text);
   overflow-x: clip;
   scroll-behavior: smooth;
+  -webkit-tap-highlight-color: transparent;
 }
 
 body {
@@ -78,6 +79,23 @@ h1, h2, h3, h4, .font-display {
   font-variant-numeric: tabular-nums;
 }
 
+/* Mobile Safe-Area & Touch App Utilities */
+.pt-safe {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
 /* Architectural Grid Surface */
 .ff-grid-surface {
   background-image:
@@ -93,35 +111,71 @@ h1, h2, h3, h4, .font-display {
   background-size: 56px 56px;
 }
 
-/* Single-Elevation Surface System (Hairline Earth Brown Borders) */
+/* Unified App Card & Surface Elevation System (Hairline Earth Brown Borders) */
 .ff-panel {
   background-color: #12100E;
   border: 1px solid rgba(94, 80, 63, 0.48);
+  border-radius: 16px;
 }
 
 .ff-panel-elevated {
   background-color: #181412;
   border: 1px solid rgba(94, 80, 63, 0.58);
+  border-radius: 16px;
 }
 
 .ff-panel-burgundy {
   background-color: rgba(73, 17, 28, 0.24);
   border: 1px solid rgba(122, 35, 52, 0.65);
+  border-radius: 16px;
 }
 
 .ff-interactive-card {
   background-color: #12100E;
   border: 1px solid rgba(94, 80, 63, 0.48);
+  border-radius: 20px;
   transition:
     border-color 180ms cubic-bezier(0.16, 1, 0.3, 1),
     background-color 180ms cubic-bezier(0.16, 1, 0.3, 1),
-    transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
+    transform 150ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .ff-interactive-card:hover {
   border-color: #A9927D;
   background-color: #181412;
   transform: translateY(-1px);
+}
+
+.ff-interactive-card:active {
+  transform: scale(0.985);
+}
+
+.ff-app-tile {
+  background-color: #12100E;
+  border: 1px solid rgba(94, 80, 63, 0.48);
+  border-radius: 24px;
+  transition:
+    border-color 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 140ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.ff-app-tile:hover {
+  border-color: rgba(169, 146, 125, 0.85);
+  background-color: #181412;
+  transform: translateY(-1px);
+}
+
+.ff-app-tile:active {
+  transform: scale(0.982);
+}
+
+.ff-press {
+  transition: transform 120ms cubic-bezier(0.16, 1, 0.3, 1), opacity 120ms ease;
+}
+
+.ff-press:active:not(:disabled) {
+  transform: scale(0.975);
 }
 
 .ff-hairline {
@@ -133,7 +187,11 @@ h1, h2, h3, h4, .font-display {
   background-color: #49111C;
   color: #F2F4F3;
   border: 1px solid #7A2334;
-  transition: background-color 160ms cubic-bezier(0.16, 1, 0.3, 1), border-color 160ms cubic-bezier(0.16, 1, 0.3, 1);
+  border-radius: 12px;
+  transition:
+    background-color 160ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 160ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 120ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .ff-btn-primary:hover:not(:disabled) {
@@ -141,16 +199,59 @@ h1, h2, h3, h4, .font-display {
   border-color: #A9927D;
 }
 
+.ff-btn-primary:active:not(:disabled) {
+  transform: scale(0.975);
+}
+
 .ff-btn-secondary {
   background-color: #181412;
   color: #F2F4F3;
   border: 1px solid #5E503F;
-  transition: background-color 160ms cubic-bezier(0.16, 1, 0.3, 1), border-color 160ms cubic-bezier(0.16, 1, 0.3, 1);
+  border-radius: 12px;
+  transition:
+    background-color 160ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 160ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 120ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .ff-btn-secondary:hover:not(:disabled) {
   background-color: #1F1916;
   border-color: #A9927D;
+}
+
+.ff-btn-secondary:active:not(:disabled) {
+  transform: scale(0.975);
+}
+
+/* Smooth App View Transition (GPU Compositor Only) */
+@keyframes ff-view-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.ff-view-enter {
+  animation: ff-view-enter 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes ff-sheet-enter {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.ff-sheet-enter {
+  animation: ff-sheet-enter 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 @keyframes ff-shimmer {
@@ -209,14 +310,15 @@ select:focus-visible {
 
 /* Subtle Architectural Scrollbars */
 ::-webkit-scrollbar {
-  width: 7px;
-  height: 7px;
+  width: 6px;
+  height: 6px;
 }
 ::-webkit-scrollbar-track {
   background: #0A0908;
 }
 ::-webkit-scrollbar-thumb {
   background: #5E503F;
+  border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
   background: #A9927D;
@@ -232,6 +334,12 @@ select:focus-visible {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+.motion-reduce *, .motion-reduce *::before, .motion-reduce *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
 }
 
 /* Clean Printable Report Stylesheet (Module 6 PDF Export) */

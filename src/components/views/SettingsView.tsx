@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   Activity,
   CheckCircle2,
@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { SIMULATION_SCENARIOS } from '../../lib/telemetryEngine';
 import type { SimulationScenarioId, UserPersona, UserProfileRecord } from '../../types/fieldfix';
+import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { PageHeader } from '../ui/PageHeader';
 import { StatusBadge } from '../ui/StatusBadge';
 import { useToast } from '../ui/ToastContext';
@@ -36,6 +37,7 @@ interface SettingsViewProps {
   onResetSim: () => void;
   onSelectScenario: (id: SimulationScenarioId) => void;
   onToggleReducedMotion: (next: boolean) => void;
+  onBack?: () => void;
 }
 
 export const SettingsView: React.FC<SettingsViewProps> = ({
@@ -56,12 +58,16 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onResetSim,
   onSelectScenario,
   onToggleReducedMotion,
+  onBack,
 }) => {
   const { pushToast } = useToast();
+  const [signOutConfirmOpen, setSignOutConfirmOpen] = useState(false);
+  const [resetSimConfirmOpen, setResetSimConfirmOpen] = useState(false);
 
   return (
     <div className="space-y-6">
       <PageHeader
+        onBack={onBack}
         eyebrow="Workspace Preferences · Governance & Provenance"
         title="Platform Settings & Session Controls"
         description="Manage Firebase authentication, operator role context, telemetry simulation stream, and motion preferences."
@@ -69,7 +75,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Account & Role Card */}
-        <section className="ff-panel rounded-lg p-5 space-y-4">
+        <section className="ff-panel rounded-2xl p-5 space-y-4">
           <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#5E503F]/50">
             <h2 className="font-display text-base font-semibold text-[#F2F4F3] flex items-center gap-2">
               <ShieldCheck className="w-4 h-4 text-[#A9927D]" />
@@ -84,7 +90,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
           {isAuthenticated ? (
             <div className="space-y-3 text-xs">
-              <div className="p-3.5 rounded-md bg-[#0A0908] border border-[#5E503F]/50 space-y-2">
+              <div className="p-3.5 rounded-xl bg-[#0A0908] border border-[#5E503F]/50 space-y-2">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[#8A7A68] font-mono-tabular">OPERATOR</span>
                   <span className="text-[#F2F4F3] font-medium truncate">
@@ -113,7 +119,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
               <button
                 type="button"
-                onClick={onSignOut}
+                onClick={() => setSignOutConfirmOpen(true)}
                 disabled={authBusy}
                 className="ff-btn-secondary min-h-[44px] px-4 py-2 text-xs inline-flex items-center gap-2 cursor-pointer"
               >
@@ -123,7 +129,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </div>
           ) : (
             <div className="space-y-3 text-xs">
-              <div className="p-3.5 rounded-md bg-[#0A0908] border border-[#C68B45]/45 text-[#A9927D] leading-relaxed">
+              <div className="p-3.5 rounded-xl bg-[#0A0908] border border-[#C68B45]/45 text-[#A9927D] leading-relaxed">
                 <p className="text-[#C68B45] font-semibold mb-1">Local Browser Demo Active</p>
                 Work orders, diagnoses, and equipment tweaks stay in this browser until you sign in
                 with Google for Cloud Firestore persistence and server-side Gemini 5-agent
@@ -159,12 +165,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   type="button"
                   onClick={async () => {
                     await onSwitchPersona(role);
-                    pushToast({
-                      title: `Switched to ${role === 'manager' ? 'Fleet Manager' : 'Field Technician'}`,
-                      tone: 'info',
-                    });
                   }}
-                  className={`min-h-[44px] px-3 py-2 rounded-md text-xs font-semibold border transition-colors cursor-pointer ${
+                  className={`ff-press min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
                     persona === role
                       ? 'bg-[#49111C] text-[#F2F4F3] border-[#7A2334]'
                       : 'bg-[#0A0908] text-[#A9927D] border-[#5E503F]/55 hover:border-[#A9927D] hover:text-[#F2F4F3]'
@@ -178,7 +180,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </section>
 
         {/* Telemetry Simulation & Accessibility Preferences */}
-        <section className="ff-panel rounded-lg p-5 space-y-4">
+        <section className="ff-panel rounded-2xl p-5 space-y-4">
           <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#5E503F]/50">
             <h2 className="font-display text-base font-semibold text-[#F2F4F3] flex items-center gap-2">
               <Sliders className="w-4 h-4 text-[#C68B45]" />
@@ -217,14 +219,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  onResetSim();
-                  pushToast({
-                    title: 'Simulation reset to nominal baseline',
-                    tone: 'success',
-                  });
-                }}
-                className="min-h-[44px] px-4 py-2 rounded-md bg-[#0A0908] border border-[#5E503F]/55 text-xs text-[#A9927D] hover:text-[#F2F4F3] hover:border-[#A9927D] inline-flex items-center gap-2 cursor-pointer transition-colors"
+                onClick={() => setResetSimConfirmOpen(true)}
+                className="ff-press min-h-[44px] px-4 py-2 rounded-xl bg-[#0A0908] border border-[#5E503F]/55 text-xs text-[#A9927D] hover:text-[#F2F4F3] hover:border-[#A9927D] inline-flex items-center gap-2 cursor-pointer transition-colors"
               >
                 <RotateCcw className="w-4 h-4" />
                 Reset Nominal Baseline
@@ -246,7 +242,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     tone: 'info',
                   });
                 }}
-                className="w-full min-h-[44px] rounded-md bg-[#0A0908] border border-[#5E503F]/60 px-3 py-2 text-xs text-[#F2F4F3] focus:outline-none focus:border-[#A9927D]"
+                className="w-full min-h-[44px] rounded-xl bg-[#0A0908] border border-[#5E503F]/60 px-3 py-2 text-xs text-[#F2F4F3] focus:outline-none focus:border-[#A9927D]"
               >
                 {SIMULATION_SCENARIOS.map((sc) => (
                   <option key={sc.id} value={sc.id}>
@@ -281,7 +277,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     tone: 'info',
                   });
                 }}
-                className={`min-w-[72px] min-h-[40px] px-3 rounded-md text-xs font-mono-tabular border cursor-pointer transition-colors ${
+                className={`ff-press min-w-[72px] min-h-[44px] px-3 rounded-xl text-xs font-mono-tabular border cursor-pointer transition-colors ${
                   reducedMotion
                     ? 'bg-[#6B9E78]/15 border-[#6B9E78]/50 text-[#6B9E78]'
                     : 'bg-[#0A0908] border-[#5E503F]/60 text-[#A9927D]'
@@ -291,7 +287,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               </button>
             </div>
 
-            <div className="p-3 rounded-md bg-[#0A0908] border border-[#5E503F]/50 text-[11px] text-[#8A7A68] flex items-start gap-2">
+            <div className="p-3 rounded-xl bg-[#0A0908] border border-[#5E503F]/50 text-[11px] text-[#8A7A68] flex items-start gap-2">
               <Database className="w-3.5 h-3.5 text-[#A9927D] shrink-0 mt-0.5" />
               <span>
                 Hardware Transparency: All simulated telemetry is tagged{' '}
@@ -308,6 +304,37 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </div>
         </section>
       </div>
+
+      <ConfirmDialog
+        open={signOutConfirmOpen}
+        onCancel={() => setSignOutConfirmOpen(false)}
+        onConfirm={async () => {
+          setSignOutConfirmOpen(false);
+          await onSignOut();
+        }}
+        title="Sign Out of Cloud Workspace?"
+        description="You will return to Local Demo Mode. Unsaved browser-only simulation tweaks stay local, while Cloud Firestore equipment and work orders remain safely stored."
+        confirmLabel="Sign Out"
+        tone="warning"
+        busy={authBusy}
+      />
+
+      <ConfirmDialog
+        open={resetSimConfirmOpen}
+        onCancel={() => setResetSimConfirmOpen(false)}
+        onConfirm={() => {
+          setResetSimConfirmOpen(false);
+          onResetSim();
+          pushToast({
+            title: 'Simulation reset to nominal baseline',
+            tone: 'success',
+          });
+        }}
+        title="Reset Simulation to Nominal Baseline?"
+        description="This clears active simulated fault injections and restores all simulated Solar PV, Inverter, and BMS telemetry channels to nominal steady-state values. Cloud Firestore records are unaffected."
+        confirmLabel="Reset Baseline"
+        tone="warning"
+      />
     </div>
   );
 };

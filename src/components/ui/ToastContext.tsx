@@ -71,7 +71,7 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       <div
         aria-live="polite"
         aria-atomic="true"
-        className="fixed bottom-4 right-4 z-[90] flex flex-col gap-2 w-[min(360px,calc(100vw-2rem))] pointer-events-none no-print"
+        className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] lg:bottom-5 right-3 sm:right-4 z-[90] flex flex-col gap-2 w-[min(360px,calc(100vw-1.5rem))] pointer-events-none no-print"
       >
         {toasts.map((toast) => {
           const meta = TONE_META[toast.tone];
@@ -80,7 +80,7 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             <div
               key={toast.id}
               role="status"
-              className={`pointer-events-auto ${meta.bg} border ${meta.border} rounded-lg p-3.5 shadow-xl shadow-black/60 flex items-start gap-3 transition-transform duration-150`}
+              className={`pointer-events-auto ${meta.bg} border ${meta.border} rounded-2xl p-3.5 shadow-xl shadow-black/65 flex items-start gap-3 transition-transform duration-150 ff-sheet-enter`}
             >
               <Icon className={`w-4 h-4 shrink-0 mt-0.5 ${meta.text}`} />
               <div className="min-w-0 flex-1">
@@ -97,7 +97,7 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
                 type="button"
                 onClick={() => dismissToast(toast.id)}
                 aria-label="Dismiss notification"
-                className="text-[#8A7A68] hover:text-[#F2F4F3] p-1 transition-colors cursor-pointer"
+                className="text-[#8A7A68] hover:text-[#F2F4F3] p-1.5 -m-1 transition-colors cursor-pointer"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
